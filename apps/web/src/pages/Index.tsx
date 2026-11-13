@@ -4,6 +4,7 @@ import HeroSection from "@/components/HeroSection";
 import FeaturesSection from "@/components/FeaturesSection";
 import ProductSection from "@/components/ProductSection";
 import PreorderStepsSection from "@/components/PreorderStepsSection";
+import StatusSection from "@/components/StatusSection";
 import FooterSection from "@/components/FooterSection";
 
 const Index = () => {
@@ -36,6 +37,7 @@ const Index = () => {
       <ProductSection />
       <FeaturesSection />
       <PreorderStepsSection />
+      <StatusSection />
       <FooterSection />
     </div>
   );
