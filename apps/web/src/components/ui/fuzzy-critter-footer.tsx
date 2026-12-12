@@ -74,8 +74,8 @@ function makeBodyGeometry(shape: CritterShape) {
   return merged;
 }
 
-const furVertex = `attribute vec3 aRoot; attribute vec3 aNormal; attribute float aSeed; attribute float aLength; uniform float uTime; uniform float uWind; varying float vShade; varying float vSeed; void main(){float t=position.y;vec3 n=normalize(aNormal);vec3 tangent=normalize(cross(n,abs(n.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.)));float sway=sin(uTime*1.7+aSeed*31.)*uWind;vec3 p=aRoot+t*n*aLength+t*t*tangent*sway*aLength*.35+position.x*(1.-t)*tangent;vShade=t;vSeed=aSeed;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`;
-const furFragment = `uniform vec3 uRoot; uniform vec3 uTip; varying float vShade; varying float vSeed; void main(){vec3 c=mix(uRoot,uTip,smoothstep(0.,1.,vShade));c*=.94+fract(vSeed*17.)*.12;gl_FragColor=vec4(c,1.);}`;
+const furVertex = `attribute vec3 aRoot;attribute vec3 aNormal;attribute vec4 aHair;uniform float uTime,uWind;varying float vShade;varying float vTint;void main(){float s=position.y;float s2=s*s;vec3 n=normalize(aNormal);vec3 ref=abs(n.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.);vec3 u=normalize(cross(n,ref));vec3 v=cross(n,u);float cs=cos(aHair.x),sn=sin(aHair.x);vec3 side=u*cs+v*sn;vec3 lean=v*cs-u*sn;float len=aHair.y;vec3 p=aRoot+side*position.x+n*s*len+lean*aHair.z*s2*len;float sway=.7*sin(uTime*1.1+dot(aRoot,vec3(1.6,1.2,1.4)))+.3*sin(uTime*1.7+dot(aRoot,vec3(-2.,2.5,.6)));vec3 wd=normalize(vec3(1.,0.,.45));wd-=n*dot(wd,n);p+=wd*(sway*uWind*s2*len*.55);vShade=s;vTint=aHair.w;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`;
+const furFragment = `uniform vec3 uRoot,uMid,uTip;varying float vShade;varying float vTint;void main(){vec3 c=mix(uRoot,uMid,smoothstep(0.,.45,vShade));c=mix(c,uTip,smoothstep(.5,1.,vShade));c*=.94+vTint*.12;gl_FragColor=vec4(c,1.);}`;
 
 export default function FuzzyCritterFooter({
   wordmark = "XUMIII", name = "Xumiii", tagline = "A tiny desk buddy, made for big little moments.",
@@ -131,21 +131,29 @@ export default function FuzzyCritterFooter({
       const base = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: spec.colors[0], roughness: 0.78 }));
       const furCount = Math.round(Math.min(10000, Math.max(1800, 8000 * density)) * (world.w < 640 ? 0.6 : 1));
       const sampler = new MeshSurfaceSampler(base).build();
-      const roots = new Float32Array(furCount * 3), normals = new Float32Array(furCount * 3), seeds = new Float32Array(furCount), lengths = new Float32Array(furCount);
+      const roots = new Float32Array(furCount * 3), normals = new Float32Array(furCount * 3), hairs = new Float32Array(furCount * 4);
       const p = new THREE.Vector3(), n = new THREE.Vector3(), front = geo.boundingBox?.max.z ?? 0.3, eyeGap = 0.13, eyeY = 0;
       for (let k = 0; k < furCount; k++) {
+        const seed = k * 7.13 + i * 97;
         sampler.sample(p, n); n.normalize();
-        let length = 0.2 * (0.82 + Math.random() * 0.36);
+        let length = 0.17 * (0.86 + Math.random() * 0.28);
         if (n.z > 0.35 && p.z > front - 0.22) {
           const eyeDistance = Math.min(Math.hypot(p.x - eyeGap, p.y - eyeY), Math.hypot(p.x + eyeGap, p.y - eyeY));
           if (eyeDistance < 0.2) length *= 0.035 + 0.965 * Math.pow(eyeDistance / 0.2, 2);
         }
-        roots.set(p.toArray(), k * 3); normals.set(n.toArray(), k * 3); seeds[k] = Math.random(); lengths[k] = length;
+        const bend = n.z > 0.55 ? (0.42 + Math.random() * 0.36) * Math.min(1, length / 0.12) : (Math.random() - 0.5) * 0.38;
+        roots.set(p.toArray(), k * 3); normals.set(n.toArray(), k * 3);
+        hairs.set([Math.random() * Math.PI * 2, length, bend, (Math.sin(seed) + 1) * 0.5], k * 4);
       }
-      const cards = new THREE.InstancedBufferGeometry();
-      cards.setAttribute("position", new THREE.Float32BufferAttribute([-0.014,0,0, 0.014,0,0, 0,1,0], 3)); cards.setIndex([0,1,2]);
-      cards.setAttribute("aRoot", new THREE.InstancedBufferAttribute(roots, 3)); cards.setAttribute("aNormal", new THREE.InstancedBufferAttribute(normals, 3)); cards.setAttribute("aSeed", new THREE.InstancedBufferAttribute(seeds, 1)); cards.setAttribute("aLength", new THREE.InstancedBufferAttribute(lengths, 1)); cards.instanceCount = furCount;
-      const fur = new THREE.Mesh(cards, new THREE.ShaderMaterial({ vertexShader: furVertex, fragmentShader: furFragment, side: THREE.DoubleSide, uniforms: { uTime: clock, uWind: { value: reduced ? 0 : wind }, uRoot: { value: new THREE.Color(spec.colors[0]).multiplyScalar(0.78) }, uTip: { value: new THREE.Color(spec.colors[1]) } } }));
+      const cards = new THREE.InstancedBufferGeometry(), positions: number[] = [], indices: number[] = [], segments = 5;
+      for (let j = 0; j <= segments; j++) {
+        const t = j / segments, half = 0.019 * Math.pow(1 - t, 0.85) + 0.0008;
+        positions.push(-half, t, 0, half, t, 0);
+      }
+      for (let j = 0; j < segments; j++) { const a = j * 2; indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      cards.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3)); cards.setIndex(indices);
+      cards.setAttribute("aRoot", new THREE.InstancedBufferAttribute(roots, 3)); cards.setAttribute("aNormal", new THREE.InstancedBufferAttribute(normals, 3)); cards.setAttribute("aHair", new THREE.InstancedBufferAttribute(hairs, 4)); cards.instanceCount = furCount;
+      const fur = new THREE.Mesh(cards, new THREE.ShaderMaterial({ vertexShader: furVertex, fragmentShader: furFragment, side: THREE.DoubleSide, uniforms: { uTime: clock, uWind: { value: reduced ? 0 : wind }, uRoot: { value: new THREE.Color(spec.colors[0]).multiplyScalar(0.78) }, uMid: { value: new THREE.Color(spec.colors[0]) }, uTip: { value: new THREE.Color(spec.colors[1]) } } }));
       fur.frustumCulled = false;
       const face = new THREE.Group(); face.position.set(0, -0.02, (geo.boundingBox?.max.z ?? 0.2) + 0.2);
       const eyeStyles: Record<CritterEyes, [number, number, number]> = { pills: [0.052, 0.085, 0], short: [0.045, 0.035, 0], dashes: [0.039, 0.085, 1.15], big: [0.067, 0.105, 0] };
