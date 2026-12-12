@@ -33,8 +33,8 @@ export type FuzzyCritterFooterProps = {
   className?: string;
 };
 
-type Body = { x: number; y: number; vx: number; vy: number; radius: number; size: number; live: boolean };
-type Rig = { outer: THREE.Group; fur: THREE.Mesh; shape: CritterShape; bodyGeometry: THREE.BufferGeometry };
+type Body = { x: number; y: number; vx: number; vy: number; angle: number; spin: number; radius: number; size: number; live: boolean; onFloor: boolean };
+type Rig = { outer: THREE.Group; fur: THREE.Mesh; shape: CritterShape; bodyGeometry: THREE.BufferGeometry; eyes: THREE.Group[]; pupils: THREE.Mesh[]; shadow: THREE.Mesh; blinkAt: number; blink: number };
 
 const DEFAULT_CRITTERS: Critter[] = [
   { shape: "cloud", colors: ["#e4a316", "#ffe07b"], eyes: "dashes", size: 1.05 },
@@ -110,6 +110,18 @@ export default function FuzzyCritterFooter({
     const bodies: Body[] = [];
     const rigs: Rig[] = [];
     const clock = { value: 0 };
+    const shadowCanvas = document.createElement("canvas");
+    shadowCanvas.width = shadowCanvas.height = 64;
+    const shadowContext = shadowCanvas.getContext("2d");
+    if (shadowContext) {
+      const gradient = shadowContext.createRadialGradient(32, 32, 2, 32, 32, 32);
+      gradient.addColorStop(0, "rgba(20,20,30,.3)");
+      gradient.addColorStop(0.5, "rgba(20,20,30,.12)");
+      gradient.addColorStop(1, "rgba(20,20,30,0)");
+      shadowContext.fillStyle = gradient;
+      shadowContext.fillRect(0, 0, 64, 64);
+    }
+    const shadowTexture = new THREE.CanvasTexture(shadowCanvas);
     const resize = () => {
       world.w = Math.max(1, stage.clientWidth); world.h = Math.max(1, stage.clientHeight);
       world.floor = Math.max(12, world.h * 0.055);
@@ -158,21 +170,24 @@ export default function FuzzyCritterFooter({
       const face = new THREE.Group(); face.position.set(0, -0.02, (geo.boundingBox?.max.z ?? 0.2) + 0.2);
       const eyeStyles: Record<CritterEyes, [number, number, number]> = { pills: [0.052, 0.085, 0], short: [0.045, 0.035, 0], dashes: [0.039, 0.085, 1.15], big: [0.067, 0.105, 0] };
       const [eyeR, eyeH, eyeTilt] = eyeStyles[spec.eyes];
+      const eyes: THREE.Group[] = [], pupils: THREE.Mesh[] = [];
       for (const side of [-1, 1]) {
         const eye = new THREE.Group(); eye.position.set(side * 0.13, 0.02, 0.015); eye.rotation.z = eyeTilt;
         const white = new THREE.Mesh(new THREE.CapsuleGeometry(eyeR, eyeH, 5, 12), new THREE.MeshBasicMaterial({ color: "#fff", toneMapped: false }));
         eye.add(white);
         const pupil = new THREE.Mesh(new THREE.SphereGeometry(eyeR * 0.44, 12, 10), new THREE.MeshBasicMaterial({ color: "#201b23", toneMapped: false }));
-        pupil.position.set(0, -eyeH * 0.08, eyeR * 0.82); eye.add(pupil);
+        pupil.position.set(0, -eyeH * 0.08, eyeR * 0.82); eye.add(pupil); pupils.push(pupil);
         const glint = new THREE.Mesh(new THREE.SphereGeometry(eyeR * 0.13, 8, 8), new THREE.MeshBasicMaterial({ color: "#fff", toneMapped: false }));
         glint.position.set(-eyeR * 0.12, eyeH * 0.05, eyeR * 1.18); eye.add(glint);
-        face.add(eye);
+        face.add(eye); eyes.push(eye);
       }
       const inner = new THREE.Group(); inner.add(base, fur, face);
       const outer = new THREE.Group(); outer.add(inner); scene.add(outer);
+      const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowTexture, transparent: true, depthWrite: false }));
+      shadow.position.z = -5; shadow.visible = false; scene.add(shadow);
       const unit = Math.min(90, world.w / Math.max(7, critters.length * 1.4)) * (spec.size ?? 1);
-      bodies.push({ x: ((i + 0.5) / critters.length) * world.w, y: world.h + 150 + i * 55, vx: (Math.random() - 0.5) * 80, vy: -80, radius: unit * 0.62, size: spec.size ?? 1, live: reduced });
-      rigs.push({ outer, fur, shape: spec.shape, bodyGeometry: geo });
+      bodies.push({ x: ((i + 0.5) / critters.length) * world.w, y: world.h + 150 + i * 55, vx: (Math.random() - 0.5) * 80, vy: -80, angle: 0, spin: 0, radius: unit * 0.62, size: spec.size ?? 1, live: reduced, onFloor: false });
+      rigs.push({ outer, fur, shape: spec.shape, bodyGeometry: geo, eyes, pupils, shadow, blinkAt: 1.8 + Math.random() * 3.5, blink: -1 });
     });
     const ambient = new THREE.AmbientLight(0xffffff, 2); scene.add(ambient);
     const light = new THREE.DirectionalLight(0xffffff, 2.2); light.position.set(-2, 4, 8); scene.add(light);
@@ -188,16 +203,98 @@ export default function FuzzyCritterFooter({
     if (reduced) bodies.forEach((b, i) => { b.live = true; b.x = ((i + 1) / (bodies.length + 1)) * world.w; b.y = world.floor + b.radius; });
     const pos = (e: PointerEvent) => { const r = stage.getBoundingClientRect(); pointer.x = e.clientX - r.left; pointer.y = r.bottom - e.clientY; };
     const down = (e: PointerEvent) => { pos(e); if (reduced) return; let nearest = -1, dist = Infinity; bodies.forEach((b,i) => { const d = Math.hypot(b.x-pointer.x,b.y-pointer.y); if (b.live && d < b.radius*1.2 && d < dist) { nearest=i; dist=d; } }); if (nearest >= 0) { held=nearest; pointer.down=true; pointer.moved=false; stage.setPointerCapture?.(e.pointerId); } };
-    const move = (e: PointerEvent) => { if (!pointer.down) return; pos(e); pointer.moved = true; const b = bodies[held]; if (b) { b.x = pointer.x; b.y = pointer.y; b.vx = b.vy = 0; } };
+    const move = (e: PointerEvent) => {
+      pos(e);
+      if (!pointer.down) return;
+      const b = bodies[held];
+      if (b) { pointer.moved = true; b.x = pointer.x; b.y = pointer.y; b.vx = b.vy = 0; }
+    };
     const up = () => { if (held >= 0) { const b = bodies[held]; if (!pointer.moved) { b.vy = 780; callbacks.current.onCritterClick?.(rigs[held].shape); if (callbacks.current.sound) { try { const a = new AudioContext(); const o = a.createOscillator(), g = a.createGain(); o.frequency.value=520; g.gain.value=Math.min(.25,callbacks.current.volume)*.12; o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime+.09); o.onended=()=>void a.close(); } catch { /* audio is optional */ } } } held=-1; } pointer.down=false; };
     stage.addEventListener("pointerdown", down); stage.addEventListener("pointermove", move); stage.addEventListener("pointerup", up); stage.addEventListener("pointercancel", up);
     const frame = (now: number) => {
-      const dt = Math.min(0.035, (now-last)/1000); last=now; elapsed += dt; clock.value=elapsed;
-      bodies.forEach((b,i) => { if (!b.live) return; if (!reduced && i !== held) { b.vy -= gravity*dt; b.x += b.vx*dt; b.y += b.vy*dt; if (b.y < world.floor+b.radius) { b.y=world.floor+b.radius; if (b.vy < -60) b.vy=-b.vy*Math.max(0,Math.min(.9,bounce)); if (Math.abs(b.vy)<65) b.vy=0; b.vx*=.97; } if (b.x < b.radius || b.x > world.w-b.radius) b.vx *= -Math.max(0,Math.min(.9,bounce)); b.x=Math.max(b.radius,Math.min(world.w-b.radius,b.x)); }
-        const unit=Math.min(90,world.w/Math.max(7,critters.length*1.4))*b.size; const rig=rigs[i]; rig.outer.position.set(b.x,b.y,0); rig.outer.rotation.z=Math.sin(elapsed*1.5+i)*.035; rig.outer.scale.setScalar(unit);
+      const dt = Math.min(0.033, (now - last) / 1000);
+      last = now;
+      elapsed += dt;
+      clock.value = elapsed;
+
+      bodies.forEach((body, i) => {
+        if (!body.live) return;
+        if (!reduced && i !== held) {
+          body.vy -= gravity * dt;
+          body.x += body.vx * dt;
+          body.y += body.vy * dt;
+          body.angle += body.spin * dt;
+          body.onFloor = false;
+          if (body.y < world.floor + body.radius) {
+            body.y = world.floor + body.radius;
+            body.onFloor = true;
+            if (body.vy < -70) body.vy = -body.vy * Math.max(0, Math.min(0.9, bounce));
+            if (Math.abs(body.vy) < 60) body.vy = 0;
+            body.vx *= 1 - Math.min(0.9, dt * 3);
+            body.spin += (-body.vx / Math.max(1, body.radius) - body.spin) * Math.min(1, dt * 3);
+          }
+          if (body.x < body.radius) { body.x = body.radius; body.vx = Math.abs(body.vx) * bounce; }
+          if (body.x > world.w - body.radius) { body.x = world.w - body.radius; body.vx = -Math.abs(body.vx) * bounce; }
+          body.spin *= 1 - dt * 0.6;
+          if (body.onFloor) body.spin += -body.angle * 8 * dt;
+        }
       });
-      if (idleHops && !reduced && elapsed>nextHop) { nextHop=elapsed+4+Math.random()*4; const i=Math.floor(Math.random()*bodies.length); if (bodies[i]?.live && i!==held && bodies[i].y < world.floor+bodies[i].radius+2) bodies[i].vy=500+Math.random()*180; }
-      renderer.render(scene,camera);
+
+      // Soft disc collisions keep the little bodies from occupying the same space.
+      for (let i = 0; i < bodies.length; i++) {
+        for (let j = i + 1; j < bodies.length; j++) {
+          const a = bodies[i], b = bodies[j];
+          if (!a.live || !b.live) continue;
+          const dx = b.x - a.x, dy = b.y - a.y, distance = Math.hypot(dx, dy), min = (a.radius + b.radius) * 0.9;
+          if (distance <= 0 || distance >= min) continue;
+          const nx = dx / distance, ny = dy / distance, overlap = (min - distance) * 0.5;
+          a.x -= nx * overlap; a.y -= ny * overlap; b.x += nx * overlap; b.y += ny * overlap;
+          const closing = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+          if (closing < 0) {
+            const impulse = (-(1 + bounce) * closing) * 0.5;
+            a.vx -= impulse * nx; a.vy -= impulse * ny; b.vx += impulse * nx; b.vy += impulse * ny;
+          }
+        }
+      }
+
+      bodies.forEach((body, i) => {
+        const rig = rigs[i];
+        rig.outer.visible = body.live;
+        rig.shadow.visible = body.live;
+        if (!body.live) return;
+        const unit = Math.min(90, world.w / Math.max(7, critters.length * 1.4)) * body.size;
+        const targetX = pointer.x - body.x, targetY = pointer.y - body.y;
+        const distance = Math.hypot(targetX, targetY) || 1;
+        const gazeX = pointer.x ? Math.max(-1, Math.min(1, targetX / distance)) * 0.025 : 0;
+        const gazeY = pointer.y ? Math.max(-1, Math.min(1, targetY / distance)) * 0.025 : 0;
+        rig.pupils.forEach((pupil, eyeIndex) => {
+          pupil.position.x += (gazeX - pupil.position.x) * Math.min(1, dt * 10);
+          pupil.position.y += (gazeY - eyeIndex * 0.002 - pupil.position.y) * Math.min(1, dt * 10);
+        });
+        if (rig.blink < 0 && elapsed > rig.blinkAt) rig.blink = 0;
+        if (rig.blink >= 0) {
+          rig.blink += dt / 0.16;
+          const lid = 1 - Math.sin(Math.min(1, rig.blink) * Math.PI) * 0.92;
+          rig.eyes.forEach((eye) => { eye.scale.y = lid; });
+          if (rig.blink >= 1) { rig.blink = -1; rig.blinkAt = elapsed + 2.5 + Math.random() * 3.5; }
+        }
+        const breath = reduced ? 1 : 1 + Math.sin(elapsed * 2 + i) * 0.015;
+        const squash = body.onFloor ? 1 : Math.min(0.12, Math.abs(body.vy) / 6000);
+        rig.outer.position.set(body.x, body.y - squash * body.radius * 0.25, 0);
+        rig.outer.rotation.z = body.angle;
+        rig.outer.scale.set(unit * (1 - squash * 0.45), unit * (1 + squash), unit);
+        rig.shadow.position.set(body.x, world.floor - 2, -5);
+        rig.shadow.scale.set(unit * 1.65, unit * 0.42, 1);
+        (rig.shadow.material as THREE.MeshBasicMaterial).opacity = 0.62 - Math.min(0.35, Math.max(0, body.y - body.radius - world.floor) / 500);
+      });
+
+      if (idleHops && !reduced && elapsed > nextHop) {
+        nextHop = elapsed + 4 + Math.random() * 4;
+        const resting = bodies.filter((body, i) => body.live && body.onFloor && i !== held);
+        const body = resting[Math.floor(Math.random() * resting.length)];
+        if (body) body.vy = 500 + Math.random() * 180;
+      }
+      renderer.render(scene, camera);
       if (visible) raf = requestAnimationFrame(frame);
     };
     const io = new IntersectionObserver(([entry]) => {
@@ -210,7 +307,7 @@ export default function FuzzyCritterFooter({
       if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
     }, { threshold: 0.05 });
     io.observe(root); setReady(true);
-    return () => { cancelAnimationFrame(raf); io.disconnect(); ro.disconnect(); stage.removeEventListener("pointerdown",down); stage.removeEventListener("pointermove",move); stage.removeEventListener("pointerup",up); stage.removeEventListener("pointercancel",up); scene.traverse((o) => { const m=o as THREE.Mesh; m.geometry?.dispose(); if (Array.isArray(m.material)) m.material.forEach((x)=>x.dispose()); else m.material?.dispose(); }); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); setReady(false); };
+    return () => { cancelAnimationFrame(raf); io.disconnect(); ro.disconnect(); stage.removeEventListener("pointerdown",down); stage.removeEventListener("pointermove",move); stage.removeEventListener("pointerup",up); stage.removeEventListener("pointercancel",up); scene.traverse((o) => { const m=o as THREE.Mesh; m.geometry?.dispose(); if (Array.isArray(m.material)) m.material.forEach((x)=>x.dispose()); else m.material?.dispose(); }); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); shadowTexture.dispose(); setReady(false); };
   }, [critters, gravity, bounce, wind, density, idleHops]);
 
   React.useEffect(() => {
