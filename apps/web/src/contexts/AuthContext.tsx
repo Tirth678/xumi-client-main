@@ -108,8 +108,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null);
   };
 
-  // Login is now only via Neon Auth. The email/password check lives on the
-  // identity provider, not here.
+  // Authentication is initiated through Google OAuth via Neon Auth.
 
   const value: AuthContextType = {
     user,

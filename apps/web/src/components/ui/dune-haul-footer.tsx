@@ -50,7 +50,7 @@ export interface DuneHaulFooterProps {
   logo?: React.ReactNode
   columns?: DuneHaulColumn[]
   socials?: DuneHaulSocial[]
-  copyright?: string
+  copyright?: React.ReactNode
   /** Auto follows the page's .dark class. */
   preset?: DuneHaulPreset
   palette?: DuneHaulPaletteOverrides

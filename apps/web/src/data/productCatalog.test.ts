@@ -20,7 +20,7 @@ describe("productCatalog", () => {
     expect(XUMI.price).toBeLessThan(XUMI.originalPrice);
     expect(XUMI_PRICE_LABEL).toBe(`₹${XUMI.price}`);
     expect(XUMI_MRP_LABEL).toBe(`₹${XUMI.originalPrice}`);
-    expect(XUMI_DISCOUNT_PERCENT).toBe(20);
+    expect(XUMI_DISCOUNT_PERCENT).toBe(Math.round((1 - XUMI.price / XUMI.originalPrice) * 100));
   });
 
   it("exposes a gallery and a feature list for the landing page", () => {

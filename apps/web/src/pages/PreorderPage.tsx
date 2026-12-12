@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -84,6 +84,9 @@ const PreorderPage = () => {
 
   const { user, token, isAuthenticated, isLoading } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const selectedFinish = searchParams.get("color");
+  const preorderFinish = selectedFinish === "Black" || selectedFinish === "White" ? selectedFinish : null;
   const [submitting, setSubmitting] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
 
@@ -223,7 +226,8 @@ const PreorderPage = () => {
 
   const handleGoogleSignIn = async () => {
     setSigningIn(true);
-    await startGoogleSignIn("/preorder");
+    const redirectTarget = preorderFinish ? `/preorder?color=${encodeURIComponent(preorderFinish)}` : "/preorder";
+    await startGoogleSignIn(redirectTarget);
     setSigningIn(false);
   };
 
@@ -308,6 +312,12 @@ const PreorderPage = () => {
           <p className="mb-8 font-body text-muted-foreground">
             Reserve your launch unit today. Fill in your details below to hold your spot in the batch queue.
           </p>
+          {preorderFinish && (
+            <div className="mb-6 flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 font-body text-sm" role="status">
+              <span className="h-4 w-4 rounded-full border border-border" style={{ background: preorderFinish === "White" ? "#f6f4f0" : "#25272c" }} />
+              <span>Selected XUMI finish: <strong>{preorderFinish}</strong></span>
+            </div>
+          )}
 
           {isLoading || loadingPreorder ? (
             <div className="flex justify-center py-16">
@@ -331,19 +341,6 @@ const PreorderPage = () => {
                 {signingIn ? <Loader2 size={18} className="animate-spin" /> : <GoogleIcon />}
                 Continue with Google
               </button>
-              <Link
-                to="/login"
-                onClick={() => {
-                  try {
-                    sessionStorage.setItem("auth_redirect", "/preorder");
-                  } catch (_err) {
-                    // ignore sessionStorage errors
-                  }
-                }}
-                className="mt-4 inline-flex font-body text-sm font-bold text-foreground underline"
-              >
-                Or sign in with email and password
-              </Link>
             </motion.div>
           ) : existingPreorder ? (
             <motion.div

@@ -73,7 +73,7 @@ const AccountPage = () => {
       <div className="mx-auto max-w-md rounded-2xl border border-border bg-card p-8 text-center shadow-card">
         <h1 className="font-display text-2xl font-bold">Sign in to see your order</h1>
         <p className="mt-2 font-body text-sm text-muted-foreground">
-          Sign in with Google or email and password to see your pre-order.
+          Sign in with Google to see your pre-order.
         </p>
         <button
           onClick={handleGoogleSignIn}
@@ -83,9 +83,6 @@ const AccountPage = () => {
           {signingIn ? <Loader2 size={16} className="animate-spin" /> : null}
           Continue with Google
         </button>
-        <Link to="/login" className="mt-3 inline-flex font-body text-sm font-bold underline">
-          Sign in with email and password
-        </Link>
       </div>,
     );
   }

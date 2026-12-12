@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import Navbar from "@/components/Navbar";
 import HeroSection from "@/components/HeroSection";
 import FeaturesSection from "@/components/FeaturesSection";
-import ProductSection from "@/components/ProductSection";
+import SneakerProductHero from "@/components/ui/sneaker-product-hero";
 import PreorderStepsSection from "@/components/PreorderStepsSection";
 import FooterSection from "@/components/FooterSection";
 
@@ -33,7 +33,7 @@ const Index = () => {
     <div className="min-h-screen scroll-smooth">
       <Navbar />
       {!isMobile && <HeroSection />}
-      <ProductSection />
+      <SneakerProductHero />
       <FeaturesSection />
       <PreorderStepsSection />
       <FooterSection />
