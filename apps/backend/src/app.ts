@@ -5,10 +5,7 @@ import express, { type NextFunction, type Request, type Response } from "express
 import { neon } from "@neondatabase/serverless";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { z } from "zod";
-import { sendEmail } from "./email.js";
-import { sendEmailForClient } from "./clientEmail.js";
 import { createPreorderSchema } from "./preorderSchema.js";
-import { preorderEmail } from "./orderEmail.js";
 
 const DEFAULT_AUTH_BASE_URL =
   "https://ep-summer-waterfall-b4q4jv2b.neonauth.c-6.us-east-2.aws.neon.tech/neondb/auth";
@@ -36,8 +33,8 @@ const getAuthBaseUrl = () => {
 
 const PRODUCT = { id: "xumi", name: "XUMI", unitPrice: 1999, currency: "INR" } as const;
 const DELIVERY_CHARGE = 79;
+const RAZORPAY_PAYMENT_DESCRIPTION = "Book your cutie noww";
 
-const requestPaymentSchema = z.object({ paymentUrl: z.string().url().optional() });
 
 type AuthenticatedRequest = Request & { user: { id: string; email: string; name?: string } };
 type PreorderRow = {
@@ -93,6 +90,39 @@ app.use(cors({
   },
   credentials: true,
 }));
+// Razorpay signs the exact bytes it sends. Keep this route ahead of express.json().
+app.post("/api/razorpay/webhook", express.raw({ type: "application/json", limit: "1mb" }), async (request, response) => {
+  const secret = process.env.RAZORPAY_WEBHOOK_SECRET?.trim();
+  if (!secret) return response.status(503).json({ error: "Webhook configuration is incomplete" });
+  const signature = request.header("x-razorpay-signature") ?? "";
+  if (!/^[a-f0-9]{64}$/i.test(signature) || !Buffer.isBuffer(request.body)) {
+    return response.status(400).json({ error: "Invalid webhook signature" });
+  }
+  const expected = crypto.createHmac("sha256", secret).update(request.body).digest("hex");
+  if (!constantTimeEqual(signature.toLowerCase(), expected)) return response.status(400).json({ error: "Invalid webhook signature" });
+
+  let event: any;
+  try { event = JSON.parse(request.body.toString("utf8")); }
+  catch { return response.status(400).json({ error: "Invalid webhook payload" }); }
+  if (event?.event !== "payment_link.paid") return response.status(200).json({ received: true });
+
+  try {
+    const link = event?.payload?.payment_link?.entity;
+    const preorderId = typeof link?.reference_id === "string" ? link.reference_id : "";
+    if (!preorderId || link?.status !== "paid") return response.status(400).json({ error: "Invalid payment link event" });
+    const rows = await getSql()`
+      UPDATE preorders SET status = 'paid', paid_at = COALESCE(paid_at, NOW()), updated_at = NOW()
+      WHERE id = ${preorderId} AND payment_url IS NOT NULL
+        AND status IN ('payment_pending', 'expired') AND currency = ${String(link.currency ?? "").toUpperCase()}
+        AND round(total_amount * 100) = ${Number(link.amount_paid ?? -1)}
+      RETURNING *
+    ` as PreorderRow[];
+    return response.status(200).json({ received: true });
+  } catch (error) {
+    console.error("Razorpay webhook processing failed:", error);
+    return response.status(500).json({ error: "Webhook processing failed" });
+  }
+});
 app.use(express.json({ limit: "32kb" }));
 
 const asyncRoute = (handler: (req: Request, res: Response, next: NextFunction) => Promise<unknown>) =>
@@ -132,9 +162,6 @@ const authenticateAdmin = (request: Request, response: Response, next: NextFunct
   next();
 };
 
-const escapeHtml = (value: string) => value.replace(/[&<>'"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[c]!);
-const formatAmount = (amount: string | number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: PRODUCT.currency }).format(Number(amount));
-
 const serializePreorder = (row: PreorderRow) => ({
   edition: row.edition, customization: row.customization,
   id: row.id, productId: row.product_id, productName: row.product_name, price: Number(row.unit_price),
@@ -162,46 +189,7 @@ app.post("/api/preorders", authenticate, asyncRoute(async (request, response) =>
     INSERT INTO preorders (user_id, user_email, customer_name, phone, address_line1, city, state, pincode, product_id, product_name, edition, customization, quantity, unit_price, total_amount, currency, status, booking_expires_at, client_id)
     VALUES (${user.id}, ${user.email}, ${input.customerName}, ${input.phone}, ${input.address.line1}, ${input.address.city}, ${input.address.state}, ${input.address.pincode}, ${PRODUCT.id}, ${productName}, ${input.edition}, ${input.customization}, ${quantity}, ${PRODUCT.unitPrice}, ${totalAmount}, ${PRODUCT.currency}, 'received', NOW() + INTERVAL '15 days', 'default') RETURNING *
   ` as PreorderRow[];
-  const preorder = rows[0];
-
-  let confirmationEmailStatus: "accepted" | "failed" = "failed";
-  try {
-    const email = preorderEmail(preorder);
-    const clientId = preorder.client_id || 'default';
-    
-    // Send email to customer using client's Gmail
-    const customerEmailResult = await sendEmailForClient(
-      sql,
-      clientId,
-      preorder.user_email,
-      `RoboCraft — pre-order received #${preorder.id}`,
-      email.html,
-      email.text
-    );
-    
-    confirmationEmailStatus = customerEmailResult.ok ? "accepted" : "failed";
-    
-    // Send copy to admin if configured
-    const adminEmail = process.env.ADMIN_EMAIL?.trim();
-    if (adminEmail) {
-      await sendEmailForClient(
-        sql,
-        clientId,
-        adminEmail,
-        `New ${PRODUCT.name} pre-order ${preorder.id}`,
-        `<h1>New pre-order</h1><p><strong>${escapeHtml(preorder.customer_name)}</strong> (${escapeHtml(preorder.user_email)}) reserved ${escapeHtml(preorder.product_name)}.</p>${preorder.customization ? `<p>Customization: ${escapeHtml(preorder.customization)}</p>` : ""}<p>Order: ${escapeHtml(preorder.id)} · ${formatAmount(preorder.total_amount)}</p>`,
-        `New pre-order ${preorder.id} from ${preorder.customer_name}`
-      );
-    }
-    
-    if (confirmationEmailStatus === "failed") {
-      console.error(`Pre-order ${preorder.id}: confirmation email submission failed`);
-    }
-  } catch (emailErr) {
-    console.warn("Failed to send pre-order confirmation email:", emailErr);
-  }
-
-  return response.status(201).json({ preorder: serializePreorder(preorder), existing: false, confirmationEmailStatus });
+  return response.status(201).json({ preorder: serializePreorder(rows[0]), existing: false });
 }));
 
 app.get("/api/preorders", authenticate, asyncRoute(async (request, response) => {
@@ -212,25 +200,48 @@ app.get("/api/preorders", authenticate, asyncRoute(async (request, response) => 
 
 app.get("/api/admin/preorders", authenticateAdmin, asyncRoute(async (_request, response) => {
   await expireOverduePreorders(); const rows = await getSql()`SELECT * FROM preorders ORDER BY created_at DESC LIMIT 500` as PreorderRow[];
-  response.json({ preorders: rows.map(serializePreorder) });
+  response.json({ preorders: rows.map((row) => ({
+    ...serializePreorder(row),
+    adminRecord: row.status === "paid" ? "CONFIRMED RECORD" : null,
+  })) });
 }));
 
 app.post("/api/admin/preorders/:id/request-payment", authenticateAdmin, asyncRoute(async (request, response) => {
-  const parsed = requestPaymentSchema.safeParse(request.body ?? {});
-  if (!parsed.success) return response.status(400).json({ error: "paymentUrl must be a valid URL" });
-  const paymentUrl = parsed.data.paymentUrl ?? process.env.PAYMENT_URL?.trim();
-  if (!paymentUrl || !z.string().url().safeParse(paymentUrl).success) return response.status(400).json({ error: "Provide paymentUrl or configure PAYMENT_URL" });
-  const rows = await getSql()`UPDATE preorders SET status = 'payment_pending', payment_url = ${paymentUrl}, booking_expires_at = created_at + INTERVAL '15 days', updated_at = NOW() WHERE id = ${request.params.id} AND status = 'received' AND created_at + INTERVAL '15 days' > NOW() RETURNING *` as PreorderRow[];
+  const parsed = z.object({}).strict().safeParse(request.body ?? {});
+  if (!parsed.success) return response.status(400).json({ error: "This endpoint does not accept payment details" });
+  const rows = await getSql()`UPDATE preorders SET status = 'payment_pending', payment_url = NULL, booking_expires_at = created_at + INTERVAL '15 days', updated_at = NOW() WHERE id = ${request.params.id} AND status = 'received' AND created_at + INTERVAL '15 days' > NOW() RETURNING *` as PreorderRow[];
   const preorder = rows[0]; if (!preorder) return response.status(409).json({ error: "Order is missing or no longer awaiting review" });
-  await sendEmail(preorder.user_email, `Complete your ${PRODUCT.name} booking within 15 days`, `<h1>Your ${PRODUCT.name} is ready to book</h1><p>Hi ${escapeHtml(preorder.customer_name)},</p><p>Order <strong>${escapeHtml(preorder.id)}</strong> · Qty ${preorder.quantity} · <strong>${formatAmount(preorder.total_amount)}</strong>.</p><p><a href="${escapeHtml(paymentUrl)}">Pay securely</a></p><p>This booking link expires on ${new Date(preorder.booking_expires_at!).toLocaleDateString("en-IN", { dateStyle: "long", timeZone: "Asia/Kolkata" })}.</p>`);
-  response.json({ preorder: serializePreorder(preorder) });
-}));
-
-app.post("/api/admin/preorders/:id/confirm-payment", authenticateAdmin, asyncRoute(async (request, response) => {
-  const rows = await getSql()`UPDATE preorders SET status = 'paid', paid_at = NOW(), updated_at = NOW() WHERE id = ${request.params.id} AND status = 'payment_pending' AND booking_expires_at > NOW() RETURNING *` as PreorderRow[];
-  const preorder = rows[0]; if (!preorder) return response.status(409).json({ error: "Order cannot be confirmed in its current state" });
-  await sendEmail(preorder.user_email, `Order confirmed for ${PRODUCT.name} order ${preorder.id}`, `<h1>Order confirmed</h1><p>Hi ${escapeHtml(preorder.customer_name)},</p><p>We verified your payment of <strong>${formatAmount(preorder.total_amount)}</strong> for ${PRODUCT.name}. Your order <strong>${escapeHtml(preorder.id)}</strong> is confirmed.</p><p>Shipping may take 6–10 days once your pre-order is confirmed. We will send tracking details to this email address.</p>`);
-  response.json({ preorder: serializePreorder(preorder) });
+  try {
+    const keyId = requiredEnv("RAZORPAY_KEY_ID");
+    const keySecret = requiredEnv("RAZORPAY_KEY_SECRET");
+    const result = await fetch("https://api.razorpay.com/v1/payment_links", {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString("base64")}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        amount: Math.round(Number(preorder.total_amount) * 100),
+        currency: preorder.currency,
+        accept_partial: false,
+        reference_id: preorder.id,
+        description: RAZORPAY_PAYMENT_DESCRIPTION,
+        customer: { name: preorder.customer_name, contact: preorder.phone, email: preorder.user_email },
+        notify: { sms: false, email: true },
+        reminder_enable: false,
+        expire_by: Math.floor(new Date(preorder.booking_expires_at!).getTime() / 1000),
+        notes: { preorder_id: preorder.id },
+      }),
+    });
+    const paymentLink = await result.json() as { short_url?: string; error?: { description?: string } };
+    if (!result.ok || !paymentLink.short_url) throw new Error(paymentLink.error?.description || "Razorpay did not return a payment URL");
+    const saved = await getSql()`UPDATE preorders SET payment_url = ${paymentLink.short_url}, updated_at = NOW() WHERE id = ${preorder.id} AND status = 'payment_pending' RETURNING *` as PreorderRow[];
+    if (!saved[0]) throw new Error("Unable to save the Razorpay payment URL");
+    response.json({ preorder: serializePreorder(saved[0]) });
+  } catch (error) {
+    await getSql()`UPDATE preorders SET status = 'received', payment_url = NULL, booking_expires_at = NULL, updated_at = NOW() WHERE id = ${preorder.id} AND status = 'payment_pending'`;
+    throw error;
+  }
 }));
 
 app.use((_request, response) => response.status(404).json({ error: "Not found" }));
