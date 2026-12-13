@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Menu, X, User, LogOut } from "lucide-react";
+import { Menu, X, User, LogOut, Moon, Sun } from "lucide-react";
+import { useTheme } from "next-themes";
 import { useNavigate, useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
@@ -18,6 +19,10 @@ const Navbar = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { isAuthenticated, logout } = useAuth();
+  const { theme, setTheme } = useTheme();
+  const isDark = theme === "dark";
+
+  const toggleTheme = () => setTheme(isDark ? "light" : "dark");
 
   const isHome = location.pathname === "/";
   const shouldShowSolid = scrolled || !isHome || mobileOpen;
@@ -120,11 +125,11 @@ const Navbar = () => {
             : "bg-transparent"
         }`}
       >
-        <div className="container mx-auto px-6 flex items-center justify-between h-16 md:h-20">
+        <div className="container mx-auto px-4 sm:px-6 flex items-center justify-between h-16 xl:h-20">
           <div className="flex items-center gap-3">
             <button
               onClick={() => navigate("/")}
-              className={`font-display text-xl md:text-2xl font-black tracking-tight transition-colors flex items-center gap-2 ${
+              className={`font-display text-xl xl:text-2xl font-black tracking-tight transition-colors flex items-center gap-2 ${
                 shouldShowSolid ? "text-foreground" : "text-white"
               } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-4 focus-visible:ring-offset-background`}
               aria-label="Go to RoboCraft home"
@@ -135,7 +140,7 @@ const Navbar = () => {
                 loading="eager"
                 fetchPriority="high"
                 decoding="async"
-                className="h-12 w-auto md:h-full max-h-[6rem] object-contain transition-opacity duration-300"
+                className="h-10 w-auto xl:h-full max-h-[6rem] object-contain transition-opacity duration-300"
               />
             </button>
             <span
@@ -150,7 +155,7 @@ const Navbar = () => {
           </div>
 
           {/* Desktop links */}
-          <div className="hidden md:flex items-center gap-8">
+          <div className="hidden xl:flex items-center gap-5 2xl:gap-8">
             {navLinks.map((link) => (
               <button
                 key={link.label}
@@ -170,11 +175,27 @@ const Navbar = () => {
               </button>
             ))}
 
+            <button
+              onClick={toggleTheme}
+              aria-label={`Switch to ${isDark ? "light" : "dark"} mode`}
+              title={`Switch to ${isDark ? "light" : "dark"} mode`}
+              className={`rounded-full p-2 transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${shouldShowSolid ? "text-foreground" : "text-white"}`}
+            >
+              {isDark ? <Sun size={19} /> : <Moon size={19} />}
+            </button>
             {renderAuthAction()}
           </div>
 
           {/* Mobile right side */}
-          <div className="flex md:hidden items-center gap-4">
+          <div className="flex xl:hidden items-center gap-3 sm:gap-4">
+            <button
+              onClick={toggleTheme}
+              aria-label={`Switch to ${isDark ? "light" : "dark"} mode`}
+              title={`Switch to ${isDark ? "light" : "dark"} mode`}
+              className={`rounded-full p-2 transition-colors ${shouldShowSolid ? "text-foreground" : "text-white"} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent`}
+            >
+              {isDark ? <Sun size={19} /> : <Moon size={19} />}
+            </button>
             <button
               onClick={() => setMobileOpen(!mobileOpen)}
               className={`rounded-full p-2 transition-colors ${

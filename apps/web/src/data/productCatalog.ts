@@ -1,10 +1,10 @@
-// Use WebP images for 70-80% smaller file sizes
-import xumiDesk from "@/assets/xumi/xumi-desk.webp";
-import xumiHappy from "@/assets/xumi/xumi-happy.webp";
-import xumiCozy from "@/assets/xumi/xumi-cozy.webp";
-import xumiDizzy from "@/assets/xumi/xumi-dizzy.webp";
-import xumiLove from "@/assets/xumi/xumi-love.webp";
-import xumiAngry from "@/assets/xumi/xumi-angry.webp";
+import xumiExcited from "@/assets/xumi/xumi-excited.jpg";
+import xumiHappy from "@/assets/xumi/xumi-happy.jpg";
+import xumiDizzy from "@/assets/xumi/xumi-dizzy.jpg";
+import xumiInLove from "@/assets/xumi/xumi-in-love.jpg";
+import xumiFocus from "@/assets/xumi/xumi-focus.jpg";
+import xumiCozy from "@/assets/xumi/xumi-cozy.jpg";
+import xumiBlushing from "@/assets/xumi/xumi-blushing.jpg";
 
 /**
  * XUMI is the only product this storefront sells. The company is still
@@ -25,23 +25,24 @@ export const XUMI = {
 } as const;
 
 export const XUMI_FEATURES = [
-  "40+ Expressions",
-  "5 Different Moods",
-  "Hyper Casual Games",
-  "Clock Mode",
+  "Excited Expression",
+  "Happy Mood",
+  "Dizzy Expression",
+  "In Love",
   "Focus Mode",
-  "Procedural Animations",
-  "RoboLink Messaging",
+  "Cozy Companion",
+  "Blushing Smile",
 ] as const;
 
 /** Every view of XUMI shown in the product gallery, in display order. */
 export const XUMI_GALLERY = [
-  xumiDesk,
+  xumiExcited,
   xumiHappy,
-  xumiCozy,
   xumiDizzy,
-  xumiLove,
-  xumiAngry,
+  xumiInLove,
+  xumiFocus,
+  xumiCozy,
+  xumiBlushing,
 ];
 
 export const XUMI_IMAGE = XUMI_GALLERY[0];

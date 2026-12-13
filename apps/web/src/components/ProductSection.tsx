@@ -25,9 +25,9 @@ const ProductSection = () => {
         </p>
       </ScrollReveal>
 
-      <div className="container mx-auto px-4 grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <div className="container mx-auto grid grid-cols-1 gap-6 px-4 sm:gap-8 xl:grid-cols-12">
         {/* Main image */}
-        <ScrollReveal direction="left" className="lg:col-span-5">
+        <ScrollReveal direction="left" className="xl:col-span-5">
           <motion.div
             key={selectedImg}
             initial={{ opacity: 0, scale: 0.95 }}
@@ -45,7 +45,7 @@ const ProductSection = () => {
         </ScrollReveal>
 
         {/* Thumbnails */}
-        <div className="lg:col-span-2 flex lg:flex-col gap-3 overflow-x-auto no-scrollbar">
+        <div className="flex gap-3 overflow-x-auto no-scrollbar xl:col-span-2 xl:flex-col">
           {XUMI_GALLERY.map((thumb, i) => (
             <motion.button
               key={i}
@@ -54,7 +54,7 @@ const ProductSection = () => {
               onClick={() => setSelectedImg(i)}
               aria-label={`Show XUMI view ${i + 1}`}
               aria-pressed={selectedImg === i}
-              className={`flex-shrink-0 w-20 h-20 rounded-xl overflow-hidden border-2 transition-all ${
+              className={`h-16 w-16 flex-shrink-0 overflow-hidden rounded-xl border-2 transition-all sm:h-20 sm:w-20 ${
                 selectedImg === i ? "border-accent scale-105" : "border-border hover:border-muted-foreground"
               } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2`}
             >
@@ -70,7 +70,7 @@ const ProductSection = () => {
         </div>
 
         {/* Details */}
-        <ScrollReveal direction="right" className="lg:col-span-5 flex flex-col justify-center">
+        <ScrollReveal direction="right" className="flex flex-col justify-center xl:col-span-5">
           <span className="mb-3 w-fit rounded-full bg-accent/20 px-3 py-1 font-body text-[11px] font-bold uppercase tracking-widest text-accent">
             Pre-order
           </span>
@@ -91,10 +91,10 @@ const ProductSection = () => {
             </p>
           </div>
 
-          <div className="flex gap-3 mt-6">
+          <div className="mt-6 flex">
             <Link
               to="/preorder"
-              className="inline-flex min-h-14 items-center justify-center gap-3 rounded-full border-[4px] border-foreground bg-gradient-cta px-8 py-4 font-display text-lg font-bold text-white shadow-hero transition-shadow hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-4 md:px-12 md:py-5 md:text-xl"
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full border-[3px] border-foreground bg-gradient-cta px-5 py-3 font-display text-base font-bold text-white shadow-hero transition-shadow hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-4 sm:min-h-14 sm:w-auto sm:gap-3 sm:px-8 sm:py-4 sm:text-lg xl:px-12 xl:py-5 xl:text-xl"
             >
               Pre-order XUMI <ArrowRight size={20} />
             </Link>

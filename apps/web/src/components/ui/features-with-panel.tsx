@@ -44,7 +44,7 @@ export default function FeaturesWithPanel({
   return (
     <section id="features" aria-labelledby={headingId} className="relative w-full bg-background py-16 md:py-24">
       <div className="mx-auto max-w-6xl px-6">
-        <div className="grid grid-cols-1 lg:grid-cols-2 lg:items-start lg:gap-16">
+        <div className="grid grid-cols-1 xl:grid-cols-2 xl:items-start xl:gap-16">
           <div>
             <h2 id={headingId} className="mb-10 font-display text-4xl font-bold tracking-tight text-foreground md:text-5xl">{title}</h2>
             <ul className="flex flex-col gap-1">
@@ -68,7 +68,7 @@ export default function FeaturesWithPanel({
                   </button>
                   <AnimatePresence initial={false}>
                     {active === index && (
-                      <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration }} className="w-full overflow-hidden lg:hidden">
+                      <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration }} className="w-full overflow-hidden xl:hidden">
                         <div className="px-4 pb-4">
                           <Card className="relative aspect-[4/3] w-full overflow-hidden p-0">
                             <div className="absolute inset-0"><FeatureMedia content={item.content} alt={item.alt} /></div>
@@ -82,7 +82,7 @@ export default function FeaturesWithPanel({
             </ul>
             {children}
           </div>
-          <div className="sticky top-24 hidden lg:block">
+          <div className="sticky top-24 hidden xl:block">
             <Card className="relative aspect-[4/3] w-full overflow-hidden p-0">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div key={selected.title} initial={{ opacity: 0, y: reducedMotion ? 0 : 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: reducedMotion ? 0 : -8 }} transition={{ duration }} className="absolute inset-0">

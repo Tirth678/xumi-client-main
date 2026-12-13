@@ -6,7 +6,7 @@ import { XUMI_FEATURES, XUMI_GALLERY } from "@/data/productCatalog";
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("FeaturesSection", () => {
-  it("switches all six feature images and preserves the additional feature", async () => {
+  it("switches all seven photo-matched feature images", async () => {
     vi.spyOn(window, "scrollTo").mockImplementation(() => {});
     vi.stubGlobal("IntersectionObserver", class {
       observe() {}
@@ -14,9 +14,9 @@ describe("FeaturesSection", () => {
       disconnect() {}
     });
     render(<FeaturesSection />);
-    expect(screen.getAllByRole("button")).toHaveLength(6);
-    expect(screen.getByText(/Also includes RoboLink Messaging/)).toBeInTheDocument();
-    for (let index = 0; index < 6; index += 1) {
+    expect(screen.getAllByRole("button")).toHaveLength(7);
+    expect(screen.getByText(/focus sessions, a clock, little games, and RoboLink Messaging/)).toBeInTheDocument();
+    for (let index = 0; index < 7; index += 1) {
       const button = screen.getByRole("button", { name: XUMI_FEATURES[index] });
       fireEvent.click(button);
       expect(button).toHaveAttribute("aria-pressed", "true");

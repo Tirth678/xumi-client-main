@@ -28,7 +28,7 @@ const PreorderStepsSection = () => {
         </h2>
       </ScrollReveal>
 
-      <div className="container mx-auto grid grid-cols-1 gap-6 px-4 md:grid-cols-3">
+      <div className="container mx-auto grid grid-cols-1 gap-4 px-4 sm:gap-6 xl:grid-cols-3">
         {steps.map((step, i) => (
           <ScrollReveal key={step.title} delay={i * 0.1}>
             <div className="h-full rounded-2xl border border-border bg-card p-6 shadow-card">
