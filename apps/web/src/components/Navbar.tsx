@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Menu, X, User, LogOut } from "lucide-react";
+import { Menu, X, User, LogOut, Moon, Sun } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { toast } from "sonner";
+import { useTheme } from "next-themes";
 import { useAuth } from "@/contexts/AuthContext";
 
 const navLinks = [
@@ -14,10 +15,12 @@ const navLinks = [
 const Navbar = () => {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const { isAuthenticated, logout } = useAuth();
+  const { theme, setTheme } = useTheme();
+  const isDark = theme === "dark";
+  const toggleTheme = () => setTheme(isDark ? "light" : "dark");
 
   const isHome = location.pathname === "/";
   const shouldShowSolid = scrolled || !isHome || mobileOpen;
@@ -37,15 +40,6 @@ const Navbar = () => {
       window.removeEventListener("scroll", onScroll);
       if (frame) window.cancelAnimationFrame(frame);
     };
-  }, []);
-
-  useEffect(() => {
-    const checkMobile = () => {
-      setIsMobile(window.matchMedia("(max-width: 767px)").matches);
-    };
-    checkMobile();
-    window.addEventListener("resize", checkMobile);
-    return () => window.removeEventListener("resize", checkMobile);
   }, []);
 
   useEffect(() => {
@@ -130,7 +124,7 @@ const Navbar = () => {
               aria-label="Go to RoboCraft home"
             >
               <img
-                src={isMobile || scrolled ? "/logo-black.webp" : "/logo.webp"}
+                src={shouldShowSolid && !isDark ? "/logo-black.webp" : "/logo.webp"}
                 alt="RoboCraft logo"
                 loading="eager"
                 fetchPriority="high"
@@ -171,10 +165,30 @@ const Navbar = () => {
             ))}
 
             {renderAuthAction()}
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+              aria-pressed={isDark}
+              title={isDark ? "Switch to light mode" : "Switch to dark mode"}
+              className={`rounded-full p-2 transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${shouldShowSolid ? "text-foreground" : "text-white"}`}
+            >
+              {isDark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
+            </button>
           </div>
 
           {/* Mobile right side */}
-          <div className="flex md:hidden items-center gap-4">
+          <div className="flex md:hidden items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+              aria-pressed={isDark}
+              title={isDark ? "Switch to light mode" : "Switch to dark mode"}
+              className={`rounded-full p-2 transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${shouldShowSolid ? "text-foreground" : "text-white"}`}
+            >
+              {isDark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
+            </button>
             <button
               onClick={() => setMobileOpen(!mobileOpen)}
               className={`rounded-full p-2 transition-colors ${

@@ -45,7 +45,7 @@ const AnimatedRoutes = () => {
 };
 
 const App = () => (
-  <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} forcedTheme="light" storageKey="xumi-theme">
+  <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} storageKey="xumi-theme">
   <TooltipProvider>
     <AuthProvider>
       <Toaster />
