@@ -1,342 +1,1017 @@
-"use client";
+"use client"
 
-import * as React from "react";
-import * as THREE from "three";
-import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { MeshSurfaceSampler } from "three/examples/jsm/math/MeshSurfaceSampler.js";
-import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import * as React from "react"
+import * as THREE from "three"
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js"
+import { MeshSurfaceSampler } from "three/examples/jsm/math/MeshSurfaceSampler.js"
+import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js"
 
-export type CritterShape = "cloud" | "flower" | "cube" | "triangle" | "bean" | "puff";
-export type CritterEyes = "pills" | "short" | "dashes" | "big";
-export type Critter = { shape: CritterShape; colors: [string, string]; eyes: CritterEyes; size?: number };
-export type FooterLink = { label: string; href: string };
-export type FooterColumn = { title: string; links: FooterLink[] };
-export type FuzzyCritterFooterProps = {
-  wordmark?: string;
-  name?: string;
-  tagline?: string;
-  columns?: FooterColumn[];
-  legal?: FooterLink[];
-  copyright?: string;
-  critters?: Critter[];
-  gravity?: number;
-  bounce?: number;
-  wind?: number;
-  density?: number;
-  sound?: boolean;
-  volume?: number;
-  curve?: boolean;
-  idleHops?: boolean;
-  dropLabel?: string;
-  onDrop?: () => void;
-  onCritterClick?: (shape: CritterShape) => void;
-  className?: string;
-};
+export type CritterShape = "cloud" | "flower" | "cube" | "triangle" | "bean" | "puff"
+export type CritterEyes = "pills" | "short" | "dashes" | "big"
 
-type Body = { x: number; y: number; vx: number; vy: number; angle: number; spin: number; radius: number; size: number; live: boolean; onFloor: boolean };
-type Rig = { outer: THREE.Group; fur: THREE.Mesh; shape: CritterShape; bodyGeometry: THREE.BufferGeometry; eyes: THREE.Group[]; pupils: THREE.Mesh[]; shadow: THREE.Mesh; blinkAt: number; blink: number };
-
-const DEFAULT_CRITTERS: Critter[] = [
-  { shape: "cloud", colors: ["#e4a316", "#ffe07b"], eyes: "dashes", size: 1.05 },
-  { shape: "flower", colors: ["#e36b9a", "#ffc5dc"], eyes: "short", size: 0.86 },
-  { shape: "cube", colors: ["#2e7ed6", "#b3e0ff"], eyes: "pills", size: 1.08 },
-  { shape: "triangle", colors: ["#f04a37", "#ffb1a1"], eyes: "short", size: 0.96 },
-  { shape: "bean", colors: ["#32a960", "#baf3ca"], eyes: "big", size: 0.92 },
-  { shape: "puff", colors: ["#9b7de8", "#ded1ff"], eyes: "pills", size: 0.94 },
-];
-const DEFAULT_COLUMNS: FooterColumn[] = [
-  { title: "Discover", links: [{ label: "Meet XUMI", href: "/#product" }, { label: "How it works", href: "/#how-it-works" }, { label: "Pre-order", href: "/preorder" }] },
-  { title: "Your account", links: [{ label: "My order", href: "/account" }, { label: "Sign in", href: "/login" }] },
-  { title: "Say hello", links: [{ label: "Contact RoboCraft", href: "mailto:robocraftsolution@gmail.com" }] },
-];
-const DEFAULT_LEGAL: FooterLink[] = [{ label: "Privacy", href: "/privacy" }, { label: "Terms", href: "/terms" }];
-
-const CSS = `.fcf-root{position:relative;overflow:hidden;width:100%;padding:64px clamp(20px,5vw,64px) 0;border-top:1px solid hsl(var(--border));background:hsl(var(--background));color:hsl(var(--foreground));font-family:var(--font-body,ui-sans-serif,system-ui,sans-serif);-webkit-font-smoothing:antialiased}.fcf-root,.fcf-root *{box-sizing:border-box}.fcf-top{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,2fr);gap:48px}.fcf-name{margin:0;font-family:var(--font-display,sans-serif);font-size:24px;font-weight:700;letter-spacing:-.04em}.fcf-tag{margin:9px 0 0;max-width:30ch;font-size:14px;line-height:1.55;color:hsl(var(--muted-foreground))}.fcf-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}.fcf-ct{margin:0 0 14px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:hsl(var(--muted-foreground))}.fcf-list{margin:0;padding:0;list-style:none}.fcf-list li+li{margin-top:10px}.fcf-link{position:relative;z-index:3;color:hsl(var(--foreground));text-decoration:none;font-size:14px;transition:opacity .2s}.fcf-link:hover{opacity:.65}.fcf-link:focus-visible,.fcf-again:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:3px;border-radius:2px}.fcf-bottom{position:relative;z-index:3;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:12px 24px;margin-top:48px;padding-top:18px;border-top:1px solid hsl(var(--border));font-size:12px;color:hsl(var(--muted-foreground))}.fcf-legal{display:inline-flex;flex-wrap:wrap;gap:18px}.fcf-legal .fcf-link{font-size:12px;color:hsl(var(--muted-foreground))}.fcf-again{padding:0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.fcf-word{position:relative;z-index:1;display:block;left:50%;width:max-content;margin:clamp(55px,8vw,110px) 0 0;padding:0 .04em .06em 0;transform:translateX(-50%);font-family:var(--font-display,sans-serif);font-size:22vw;font-weight:800;letter-spacing:-.085em;line-height:.8;white-space:nowrap;color:hsl(var(--foreground));user-select:none}.fcf-stage{position:absolute;inset:auto 0 0;height:clamp(190px,24vw,320px);z-index:2;pointer-events:auto;opacity:0;transition:opacity .4s}.fcf-stage.fcf-ready{opacity:1}.fcf-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}.fcf-sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}@media(max-width:760px){.fcf-root{padding-top:44px}.fcf-top{grid-template-columns:1fr;gap:32px}.fcf-cols{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:28px}.fcf-bottom{margin-top:36px}.fcf-word{margin-top:68px;font-size:23vw}.fcf-stage{height:210px}}@media(prefers-reduced-motion:reduce){.fcf-stage,.fcf-link{transition:none}}`;
-
-function makeBodyGeometry(shape: CritterShape) {
-  if (shape === "cube") return new RoundedBoxGeometry(1, 0.9, 0.72, 5, 0.22);
-  const outline = new THREE.Shape();
-  const steps = 100;
-  for (let i = 0; i <= steps; i++) {
-    const t = (i / steps) * Math.PI * 2;
-    const puff = shape === "flower" ? 0.12 * Math.cos(5 * t) : shape === "cloud" ? 0.055 * Math.cos(5 * t + 0.6) + 0.03 * Math.cos(3 * t + 1.4) : shape === "puff" ? 0.075 * Math.cos(6 * t) * Math.max(0, Math.sin(t) * 1.6) : 0;
-    const r = (shape === "triangle" ? 0.48 + 0.1 * Math.cos(3 * t + Math.PI) : 0.47 + puff);
-    let x = Math.cos(t) * r, y = Math.sin(t) * r;
-    if (shape === "bean") { x *= 1.3; y *= 0.78; }
-    if (i === 0) outline.moveTo(x, y); else outline.lineTo(x, y);
-  }
-  const g = new THREE.ExtrudeGeometry(outline, { depth: 0.28, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.08, bevelSegments: 4, curveSegments: 16 });
-  g.center();
-  g.deleteAttribute("normal");
-  const merged = mergeVertices(g, 1e-3);
-  merged.computeVertexNormals();
-  g.dispose();
-  return merged;
+export type Critter = {
+  shape: CritterShape
+  /** [root, tip] fur colours */
+  colors: [string, string]
+  eyes: CritterEyes
+  /** Relative size, 0.5–1.8 */
+  size?: number
 }
 
-const furVertex = `attribute vec3 aRoot;attribute vec3 aNormal;attribute vec4 aHair;uniform float uTime,uWind;varying float vShade;varying float vTint;void main(){float s=position.y;float s2=s*s;vec3 n=normalize(aNormal);vec3 ref=abs(n.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.);vec3 u=normalize(cross(n,ref));vec3 v=cross(n,u);float cs=cos(aHair.x),sn=sin(aHair.x);vec3 side=u*cs+v*sn;vec3 lean=v*cs-u*sn;float len=aHair.y;vec3 p=aRoot+side*position.x+n*s*len+lean*aHair.z*s2*len;float sway=.7*sin(uTime*1.1+dot(aRoot,vec3(1.6,1.2,1.4)))+.3*sin(uTime*1.7+dot(aRoot,vec3(-2.,2.5,.6)));vec3 wd=normalize(vec3(1.,0.,.45));wd-=n*dot(wd,n);p+=wd*(sway*uWind*s2*len*.55);vShade=s;vTint=aHair.w;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`;
-const furFragment = `uniform vec3 uRoot,uMid,uTip;varying float vShade;varying float vTint;void main(){vec3 c=mix(uRoot,uMid,smoothstep(0.,.45,vShade));c=mix(c,uTip,smoothstep(.5,1.,vShade));c*=.94+vTint*.12;gl_FragColor=vec4(c,1.);}`;
+export type FooterLink = { label: string; href: string }
+export type FooterColumn = { title: string; links: FooterLink[] }
+
+export type FuzzyCritterFooterProps = {
+  /** The giant word along the bottom; it fits the footer width */
+  wordmark?: string
+  /** Small name over the tagline */
+  name?: string
+  tagline?: string
+  columns?: FooterColumn[]
+  legal?: FooterLink[]
+  copyright?: string
+  /** The creatures that drop in, left to right */
+  critters?: Critter[]
+  /** Fall acceleration, stage px/s² */
+  gravity?: number
+  /** Restitution off the floor, walls and each other (0–0.9) */
+  bounce?: number
+  /** Breeze in the fur. 0 holds still. */
+  wind?: number
+  /** Fur strands per creature, as a multiple of 10 000 */
+  density?: number
+  /** Little synthesised blips on grab, click and landing */
+  sound?: boolean
+  volume?: number
+  /** The wordmark arcs while the footer is partly on screen and straightens as it settles */
+  curve?: boolean
+  /** Now and then a resting creature hops on its own */
+  idleHops?: boolean
+  /** Label of the re-drop button. Empty string hides it. */
+  dropLabel?: string
+  onDrop?: () => void
+  onCritterClick?: (shape: CritterShape) => void
+  className?: string
+}
+
+const CSS =
+  ".fcf-root{position:relative;overflow:hidden;width:100%;box-sizing:border-box;padding:72px clamp(20px,5vw,64px) 0;border-top:1px solid var(--color-border);background:var(--color-background);color:var(--color-foreground);--color-background:hsl(var(--background));--color-foreground:hsl(var(--foreground));--color-muted-foreground:hsl(var(--muted-foreground));--color-border:hsl(var(--border));--color-primary:hsl(var(--primary));font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;-webkit-font-smoothing:antialiased}" +
+  ".fcf-root *,.fcf-root *::before,.fcf-root *::after{box-sizing:border-box}" +
+  ".fcf-top{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr);gap:48px}" +
+  ".fcf-name{margin:0;font-size:22px;line-height:1.2;font-weight:500;letter-spacing:-.02em}" +
+  ".fcf-tag{margin:8px 0 0;max-width:26ch;font-size:15px;line-height:1.5;color:var(--color-muted-foreground)}" +
+  ".fcf-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}" +
+  ".fcf-ct{margin:0 0 14px;font-size:13px;line-height:1.2;color:var(--color-muted-foreground)}" +
+  ".fcf-list{margin:0;padding:0;list-style:none}" +
+  ".fcf-list li{margin:0;line-height:1.3}" +
+  ".fcf-list li+li{margin-top:10px}" +
+  ".fcf-link{position:relative;z-index:3;color:var(--color-foreground);text-decoration:none;font-size:15px;transition:color .2s ease}" +
+  ".fcf-link:hover{color:var(--color-muted-foreground)}" +
+  ".fcf-link:focus-visible,.fcf-again:focus-visible{outline:2px solid var(--color-primary);outline-offset:3px;border-radius:2px}" +
+  ".fcf-bottom{position:relative;z-index:3;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:12px 24px;margin-top:64px;padding-top:20px;border-top:1px solid var(--color-border);font-size:13px;line-height:1.3;color:var(--color-muted-foreground)}" +
+  ".fcf-legal{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:20px}" +
+  ".fcf-legal .fcf-link{font-size:13px;color:var(--color-muted-foreground)}" +
+  ".fcf-legal .fcf-link:hover{color:var(--color-foreground)}" +
+  ".fcf-again{margin:0;padding:0;border:0;background:none;font:inherit;line-height:inherit;color:var(--color-foreground);cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--color-border);transition:text-decoration-color .2s ease}" +
+  ".fcf-again:hover{text-decoration-color:currentColor}" +
+  ".fcf-word{position:relative;z-index:1;display:block;left:50%;width:max-content;margin:clamp(48px,7vw,110px) 0 0;padding:0 .065em .05em 0;transform:translateX(-50%);font-size:22vw;font-weight:400;letter-spacing:-.065em;line-height:.82;white-space:nowrap;color:var(--color-foreground);user-select:none;-webkit-user-select:none}" +
+  ".fcf-ch{display:inline-block;transform-origin:50% 0}" +
+  ".fcf-stage{position:absolute;left:0;right:0;top:0;bottom:0;z-index:2;pointer-events:none;opacity:0;transition:opacity .4s ease}" +
+  ".fcf-stage.fcf-ready{opacity:1}" +
+  ".fcf-canvas{position:absolute;inset:0;width:100%;height:100%;max-width:none;display:block}" +
+  ".fcf-haze{position:absolute;left:0;right:0;top:0;height:150px;z-index:2;pointer-events:none}" +
+  ".fcf-haze i{position:absolute;inset:0}" +
+  ".fcf-haze i:nth-child(1){-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);-webkit-mask-image:linear-gradient(#000 0%,#000 55%,transparent 100%);mask-image:linear-gradient(#000 0%,#000 55%,transparent 100%)}" +
+  ".fcf-haze i:nth-child(2){-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-mask-image:linear-gradient(#000 0%,#000 30%,transparent 70%);mask-image:linear-gradient(#000 0%,#000 30%,transparent 70%)}" +
+  ".fcf-haze i:nth-child(3){-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);-webkit-mask-image:linear-gradient(#000 0%,transparent 45%);mask-image:linear-gradient(#000 0%,transparent 45%)}" +
+  ".fcf-haze::after{content:'';position:absolute;inset:0;background:linear-gradient(var(--color-background),transparent 38%)}" +
+  ".fcf-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}" +
+  "@media (hover:hover) and (pointer:fine){.fcf-root.fcf-over{cursor:grab}}" +
+  ".fcf-root.fcf-grab,.fcf-root.fcf-grab *{cursor:grabbing !important;user-select:none;-webkit-user-select:none}" +
+  "@media (max-width:760px){.fcf-top{grid-template-columns:minmax(0,1fr);gap:36px}.fcf-cols{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:32px}}" +
+  "@media (prefers-reduced-motion:reduce){.fcf-stage,.fcf-link,.fcf-again{transition:none}}"
+
+const DEFAULT_COLUMNS: FooterColumn[] = [
+  { title: "Product", links: [{ label: "Overview", href: "#" }, { label: "Pricing", href: "#" }, { label: "Changelog", href: "#" }, { label: "Roadmap", href: "#" }] },
+  { title: "Company", links: [{ label: "About", href: "#" }, { label: "Careers", href: "#" }, { label: "Press", href: "#" }, { label: "Contact", href: "#" }] },
+  { title: "Elsewhere", links: [{ label: "Journal", href: "#" }, { label: "Newsletter", href: "#" }, { label: "Community", href: "#" }, { label: "Press kit", href: "#" }] },
+]
+const DEFAULT_LEGAL: FooterLink[] = [{ label: "Privacy", href: "#" }, { label: "Terms", href: "#" }]
+const DEFAULT_CRITTERS: Critter[] = [
+  { shape: "cloud", colors: ["#f0bc14", "#ffdc64"], eyes: "dashes", size: 1.08 },
+  { shape: "flower", colors: ["#e26a9d", "#ffbdd9"], eyes: "short", size: 0.86 },
+  { shape: "cube", colors: ["#2e7ed6", "#b3e0ff"], eyes: "pills", size: 1.22 },
+  { shape: "triangle", colors: ["#fc3b2f", "#ffa89c"], eyes: "short", size: 1.05 },
+  { shape: "bean", colors: ["#32b763", "#baf3ca"], eyes: "big", size: 0.96 },
+  { shape: "puff", colors: ["#a88cf0", "#e6dcff"], eyes: "pills", size: 0.95 },
+]
+
+// #region physics
+// Screen-space 2D bodies in stage pixels: x right, y up from the stage bottom.
+// Everything here is plain math so the test can lift it and run it as shipped.
+
+/** r: round collision radius between bodies; wall: visual half-width, so wide shapes stop at the stage edge instead of poking past it */
+export type Body = { x: number; y: number; vx: number; vy: number; a: number; va: number; r: number; wall: number; live: boolean; held: boolean; onFloor: boolean }
+export type World = { w: number; h: number; floor: number; gravity: number; bounce: number }
+export type Hand = { x: number; y: number }
+
+/** Creature unit size in px for a stage width: one creature is ~1.36 units across. Phones get a smaller unit so all six fit side by side instead of stacking into the haze. */
+export function unitFor(w: number) {
+  return Math.max(40, Math.min(150, w < 640 ? w / 8.8 : w / 9.4))
+}
+
+/** Floor line, px above the stage bottom */
+export function floorFor(unit: number) {
+  return 10 + unit * 0.16
+}
+
+export function makeBody(r: number, wall = r): Body {
+  return { x: 0, y: -9999, vx: 0, vy: 0, a: 0, va: 0, r, wall, live: false, held: false, onFloor: false }
+}
+
+/** Where the i-th of n creatures enters: above the stage top, spread across, falling and tumbling */
+export function dropStart(b: Body, i: number, n: number, world: World, rnd: () => number) {
+  const lane = (i + 0.5 + (rnd() - 0.5) * 0.6) / n
+  b.live = true
+  b.held = false
+  b.onFloor = false
+  b.x = Math.min(world.w - b.wall, Math.max(b.wall, lane * world.w))
+  b.y = world.h + b.r + 40 + rnd() * 160
+  b.vx = (rnd() - 0.5) * 140
+  b.vy = -60 - rnd() * 120
+  b.a = (rnd() - 0.5) * 1.2
+  b.va = (rnd() - 0.5) * 3
+}
+
+/** Reduced motion: evenly spaced, resting on the floor, upright */
+export function restInRow(bodies: Body[], world: World) {
+  const gap = world.w / (bodies.length + 1)
+  bodies.forEach((b, i) => {
+    b.live = true
+    b.x = gap * (i + 1)
+    b.y = world.floor + b.r
+    b.vx = b.vy = b.a = b.va = 0
+    b.onFloor = true
+  })
+}
+
+/** One substep. Returns landing strengths (0..1) by body index, for squash, fur shake and the thud. */
+export function stepBodies(bodies: Body[], world: World, dt: number, hand: Hand | null): number[] {
+  const impacts: number[] = []
+  const e = Math.max(0, Math.min(0.9, world.bounce))
+  for (let i = 0; i < bodies.length; i++) {
+    const b = bodies[i]
+    impacts[i] = 0
+    if (!b.live) continue
+    if (b.held && hand) {
+      // a stiff spring to the hand, kept inside the stage
+      const tx = Math.min(world.w - b.wall, Math.max(b.wall, hand.x))
+      const ty = Math.min(world.h - b.r * 0.6, Math.max(world.floor + b.r, hand.y))
+      b.vx = (tx - b.x) * 18
+      b.vy = (ty - b.y) * 18
+      b.va += (-b.vx * 0.00025 - b.va) * 4 * dt
+    } else b.vy -= world.gravity * dt
+    b.x += b.vx * dt
+    b.y += b.vy * dt
+    b.a += b.va * dt
+    b.onFloor = false
+    if (b.y - b.r < world.floor) {
+      b.y = world.floor + b.r
+      if (b.vy < -80) impacts[i] = Math.min(1, -b.vy / 1400)
+      b.vy = -b.vy * e
+      if (Math.abs(b.vy) < 60) b.vy = 0
+      b.onFloor = true
+      b.vx *= Math.exp(-2.8 * dt)
+      // rolling: spin follows the ground speed
+      b.va += (-b.vx / b.r - b.va) * Math.min(1, 3 * dt)
+    }
+    if (b.x - b.wall < 0) { b.x = b.wall; b.vx = Math.abs(b.vx) * e }
+    if (b.x + b.wall > world.w) { b.x = world.w - b.wall; b.vx = -Math.abs(b.vx) * e }
+    b.va *= Math.exp(-0.6 * dt)
+    if (b.onFloor) {
+      // sit back up: a spring toward upright on the shortest way round
+      const tilt = Math.atan2(Math.sin(b.a), Math.cos(b.a))
+      b.va += -tilt * 38 * dt
+      b.va *= 1 - 4 * dt
+    }
+  }
+  // soft discs: overlap pushed apart half each, closing speed reflected
+  for (let i = 0; i < bodies.length; i++) {
+    for (let j = i + 1; j < bodies.length; j++) {
+      const p = bodies[i], q = bodies[j]
+      if (!p.live || !q.live) continue
+      const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy), min = (p.r + q.r) * 0.92
+      if (d <= 0 || d >= min) continue
+      const nx = dx / d, ny = dy / d, half = (min - d) / 2
+      p.x -= nx * half; p.y -= ny * half; q.x += nx * half; q.y += ny * half
+      const closing = (q.vx - p.vx) * nx + (q.vy - p.vy) * ny
+      if (closing < 0) {
+        const jn = (-(1 + e) * closing) / 2
+        p.vx -= jn * nx; p.vy -= jn * ny; q.vx += jn * nx; q.vy += jn * ny
+        const slide = (q.vx - p.vx) * -ny + (q.vy - p.vy) * nx
+        p.va += slide * 0.002; q.va -= slide * 0.002
+      }
+    }
+  }
+  // a crowded row can shove a body back past a wall or into the floor: those have the last word
+  for (const b of bodies) {
+    if (!b.live) continue
+    if (b.x - b.wall < 0) b.x = b.wall
+    if (b.x + b.wall > world.w) b.x = world.w - b.wall
+    if (b.y - b.r < world.floor) {
+      b.y = world.floor + b.r
+      if (b.vy < 0) b.vy = 0
+    }
+    // a held body can't be shoved up out of the stage by the crowd it's dragged into
+    if (b.held && hand && b.y > world.h - b.r * 0.6) b.y = world.h - b.r * 0.6
+  }
+  return impacts
+}
+
+/** Topmost live body under a point (later bodies draw on top) */
+export function bodyAt(bodies: Body[], x: number, y: number) {
+  for (let i = bodies.length - 1; i >= 0; i--) {
+    const b = bodies[i]
+    if (b.live && Math.hypot(b.x - x, b.y - y) < b.r * 0.95) return i
+  }
+  return -1
+}
+
+/** Wordmark arc for glyph i of n at bend w (0 = straight): em offsets and degrees */
+export function arcFor(i: number, n: number, w: number) {
+  const c = n > 1 ? (i / (n - 1)) * 2 - 1 : 0
+  return { x: w * 0.14 * c, y: w * 0.2 * c * c, deg: w * 13 * c }
+}
+
+/** How far the footer still has to scroll in: 1 = just entering, 0 = fully on screen */
+export function bendFor(top: number, height: number, viewport: number) {
+  const seen = (viewport - top) / Math.max(1, height)
+  return 1 - Math.min(1, Math.max(0, seen))
+}
+// #endregion
+
+// ---------- creatures ----------
+
+const FUR_VERT =
+  "attribute vec3 aRoot;attribute vec3 aNrm;attribute vec4 aHair;" +
+  "uniform float uTime,uWind,uJolt,uStroke;uniform vec3 uHand;" +
+  "varying float vS;varying float vTint;varying vec3 vN;" +
+  "void main(){" +
+  "float s=position.y;float s2=s*s;vec3 n=normalize(aNrm);" +
+  "vec3 ref=abs(n.y)<0.9?vec3(0.,1.,0.):vec3(1.,0.,0.);" +
+  "vec3 u=normalize(cross(n,ref));vec3 v=cross(n,u);" +
+  "float cs=cos(aHair.x),sn=sin(aHair.x);vec3 side=u*cs+v*sn;vec3 lean=v*cs-u*sn;" +
+  "float len=aHair.y;" +
+  "vec3 p=aRoot+side*position.x+n*s*len+lean*aHair.z*s2*len;" +
+  "float sway=0.7*sin(uTime*1.1+dot(aRoot,vec3(1.6,1.2,1.4)))+0.3*sin(uTime*1.7+dot(aRoot,vec3(-2.,2.5,.6)));" +
+  "vec3 wd=normalize(vec3(1.,0.,.45));wd-=n*dot(wd,n);" +
+  "p+=wd*(sway*uWind*s2*len*.55);" +
+  "p+=side*(sin(uTime*32.+aHair.w*40.)*uJolt*s2*len*.45);" +
+  "vec3 off=aRoot-uHand;float f=uStroke*smoothstep(.42,0.,length(off));" +
+  "vec3 tang=off-n*dot(off,n);tang=length(tang)>1e-4?normalize(tang):side;" +
+  "p+=tang*(f*s2*len*1.5)-n*(f*s*len*.35);" +
+  "vS=s;vTint=aHair.w;vN=normalize(mat3(modelMatrix)*n);" +
+  "gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}"
+
+const FUR_FRAG =
+  "uniform vec3 uRoot,uMid,uTip,uSun;varying float vS;varying float vTint;varying vec3 vN;" +
+  "void main(){" +
+  "vec3 c=mix(uRoot,uMid,smoothstep(0.,.45,vS));c=mix(c,uTip,smoothstep(.5,1.,vS));" +
+  "c*=.94+vTint*.12;" +
+  "float lit=max(dot(normalize(vN),normalize(uSun)),0.)*.32+.8;" +
+  "c*=lit*mix(.86,1.,smoothstep(0.,.5,vS));" +
+  "gl_FragColor=vec4(c,1.);}"
+
+/** [radius, length, tilt (rad), half spacing] of the two white eye pills */
+const EYES: Record<CritterEyes, [number, number, number, number]> = {
+  pills: [0.055, 0.11, 0, 0.13],
+  short: [0.04, 0.06, 0, 0.1],
+  dashes: [0.038, 0.13, 1.2, 0.15],
+  big: [0.068, 0.11, 0, 0.115],
+}
+const EYE_LINE: Record<CritterShape, number> = { cloud: 0.05, flower: 0.05, cube: 0.05, triangle: -0.16, bean: 0.02, puff: -0.03 }
+
+const hash = (n: number) => {
+  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453
+  return s - Math.floor(s)
+}
+
+/** Darken toward black by k, in display (sRGB) terms */
+function darker(hex: string, k: number) {
+  const s = { r: 0, g: 0, b: 0 }
+  new THREE.Color(hex).getRGB(s, THREE.SRGBColorSpace)
+  return new THREE.Color().setRGB(s.r * (1 - k), s.g * (1 - k), s.b * (1 - k), THREE.SRGBColorSpace)
+}
+
+function puffUp(outline: THREE.Shape) {
+  const g = new THREE.ExtrudeGeometry(outline, { depth: 0.3, bevelEnabled: true, bevelThickness: 0.14, bevelSize: 0.1, bevelSegments: 6, curveSegments: 24 })
+  g.center()
+  return smooth(g)
+}
+
+function smooth(g: THREE.BufferGeometry) {
+  g.deleteAttribute("normal")
+  g.deleteAttribute("uv")
+  const m = mergeVertices(g, 1e-3)
+  m.computeVertexNormals()
+  g.dispose()
+  return m
+}
+
+function polar(radius: (t: number) => number, sx = 1, sy = 1, steps = 180) {
+  const s = new THREE.Shape()
+  for (let k = 0; k <= steps; k++) {
+    const t = (k / steps) * Math.PI * 2
+    const r = radius(t)
+    const x = Math.cos(t + Math.PI / 2) * r * sx, y = Math.sin(t + Math.PI / 2) * r * sy
+    if (k) s.lineTo(x, y)
+    else s.moveTo(x, y)
+  }
+  return s
+}
+
+function bodyGeometry(shape: CritterShape): THREE.BufferGeometry {
+  if (shape === "cube") return new RoundedBoxGeometry(1, 1, 1, 8, 0.24)
+  if (shape === "cloud") return puffUp(polar((t) => 0.5 + 0.055 * Math.cos(5 * t + 0.6) + 0.03 * Math.cos(3 * t + 1.4)))
+  if (shape === "flower") return puffUp(polar((t) => 0.47 + 0.15 * Math.cos(5 * t)))
+  if (shape === "puff") {
+    const s = new THREE.Shape()
+    for (let k = 0; k <= 200; k++) {
+      const t = (k / 200) * Math.PI * 2
+      const top = Math.min(1, Math.max(0, Math.sin(t) * 1.6)) // bumps only along the top
+      const r = 0.46 + 0.08 * Math.cos(6 * t + Math.PI) * top
+      const x = Math.cos(t) * r * 1.32, y = Math.sin(t) * r * 0.82
+      if (k) s.lineTo(x, y)
+      else s.moveTo(x, y)
+    }
+    return puffUp(s)
+  }
+  if (shape === "bean") {
+    const s = new THREE.Shape(), half = 0.64, rad = 0.36
+    s.moveTo(-half + rad, -rad)
+    s.lineTo(half - rad, -rad * 0.92)
+    s.absarc(half - rad, 0, rad * 0.97, -Math.PI / 2, Math.PI / 2, false)
+    s.lineTo(-half + rad, rad)
+    s.absarc(-half + rad, 0, rad, Math.PI / 2, (Math.PI * 3) / 2, false)
+    return puffUp(s)
+  }
+  // rounded triangle: each corner replaced by a quadratic through the vertex
+  const pts = [[0, 0.6], [-0.66, -0.46], [0.66, -0.46]], cut = 0.16, s = new THREE.Shape()
+  pts.forEach((p, k) => {
+    const prev = pts[(k + 2) % 3], next = pts[(k + 1) % 3]
+    const lp = Math.hypot(prev[0] - p[0], prev[1] - p[1]), ln = Math.hypot(next[0] - p[0], next[1] - p[1])
+    const a = [p[0] + ((prev[0] - p[0]) * cut) / lp, p[1] + ((prev[1] - p[1]) * cut) / lp]
+    const b = [p[0] + ((next[0] - p[0]) * cut) / ln, p[1] + ((next[1] - p[1]) * cut) / ln]
+    if (k) s.lineTo(a[0], a[1])
+    else s.moveTo(a[0], a[1])
+    s.quadraticCurveTo(p[0], p[1], b[0], b[1])
+  })
+  s.closePath()
+  return puffUp(s)
+}
+
+/** Half the on-screen width of a body turned by its resting tilt and yaw */
+function halfWidth(geo: THREE.BufferGeometry, tilt: number, yaw: number) {
+  const pos = geo.getAttribute("position"), v = new THREE.Vector3(), turn = new THREE.Euler(tilt, yaw, 0)
+  let m = 0
+  for (let k = 0; k < pos.count; k++) m = Math.max(m, Math.abs(v.fromBufferAttribute(pos, k).applyEuler(turn).x))
+  return m
+}
+
+/** One tapered card per strand: 5 segments, root at y=0, tip at y=1 */
+function strandCard() {
+  const segs = 5, pos: number[] = [], idx: number[] = []
+  for (let k = 0; k <= segs; k++) {
+    const t = k / segs, half = 0.019 * Math.pow(1 - t, 0.85) + 0.0008
+    pos.push(-half, t, 0, half, t, 0)
+  }
+  for (let k = 0; k < segs; k++) {
+    const a = k * 2
+    idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2)
+  }
+  return { pos, idx }
+}
+
+type Rig = {
+  shape: CritterShape
+  reach: number
+  outer: THREE.Group
+  inner: THREE.Group
+  eyes: THREE.Group[]
+  pupils: THREE.Mesh[]
+  shadow: THREE.Mesh
+  u: { uJolt: { value: number }; uStroke: { value: number }; uHand: { value: THREE.Vector3 } }
+  k: number
+  yaw: number
+  spin: number
+  spinV: number
+  sq: number
+  sqV: number
+  jx: number
+  jy: number
+  jvx: number
+  jvy: number
+  blinkAt: number
+  blink: number
+  lastThud: number
+}
 
 export default function FuzzyCritterFooter({
-  wordmark = "XUMIII", name = "Xumiii", tagline = "A tiny desk buddy, made for big little moments.",
-  columns = DEFAULT_COLUMNS, legal = DEFAULT_LEGAL, copyright = `© ${new Date().getFullYear()} RoboCraft. All rights reserved.`,
-  critters = DEFAULT_CRITTERS, gravity = 2300, bounce = 0.3, wind = 1, density = 1, curve = true,
-  sound = false, volume = 0.25, idleHops = true, dropLabel = "Drop them again", onDrop, onCritterClick, className = "",
+  wordmark = "Tuftworks",
+  name = "Tuftworks",
+  tagline = "Soft little things that sit on your desk.",
+  columns = DEFAULT_COLUMNS,
+  legal = DEFAULT_LEGAL,
+  copyright = "© 2026 Tuftworks",
+  critters = DEFAULT_CRITTERS,
+  gravity = 1900,
+  bounce = 0.38,
+  wind = 1,
+  density = 1,
+  sound = true,
+  volume = 0.4,
+  curve = true,
+  idleHops = true,
+  dropLabel = "Drop them again",
+  onDrop,
+  onCritterClick,
+  className,
 }: FuzzyCritterFooterProps) {
-  const rootRef = React.useRef<HTMLElement>(null);
-  const stageRef = React.useRef<HTMLDivElement>(null);
-  const wordRef = React.useRef<HTMLDivElement>(null);
-  const dropRef = React.useRef<() => void>(() => {});
-  const callbacks = React.useRef({ onDrop, onCritterClick, sound, volume });
-  callbacks.current = { onDrop, onCritterClick, sound, volume };
-  const [ready, setReady] = React.useState(false);
+  const rootRef = React.useRef(null as HTMLElement | null)
+  const wordRef = React.useRef(null as HTMLDivElement | null)
+  const stageRef = React.useRef(null as HTMLDivElement | null)
+  const hazeRef = React.useRef(null as HTMLDivElement | null)
+  const dropRef = React.useRef(() => {})
+  const live = React.useRef({ onDrop, onCritterClick, sound, volume })
+  live.current = { onDrop, onCritterClick, sound, volume }
+  const [ready, setReady] = React.useState(false)
 
+  // ---- the scene: creatures, physics, pointer ----
   React.useEffect(() => {
-    const root = rootRef.current, stage = stageRef.current;
-    if (!root || !stage) return;
-    if (typeof window.WebGLRenderingContext === "undefined" && typeof window.WebGL2RenderingContext === "undefined") return;
-    let renderer: THREE.WebGLRenderer;
-    try { renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "low-power" }); }
-    catch { return; }
-    renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
-    renderer.setClearColor(0, 0);
-    renderer.domElement.className = "fcf-canvas";
-    stage.appendChild(renderer.domElement);
-    const scene = new THREE.Scene();
-    const camera = new THREE.OrthographicCamera(0, 1, 1, 0, -20, 20);
-    camera.position.z = 10;
-    const world = { w: 1, h: 1, floor: 12 };
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const bodies: Body[] = [];
-    const rigs: Rig[] = [];
-    const clock = { value: 0 };
-    const shadowCanvas = document.createElement("canvas");
-    shadowCanvas.width = shadowCanvas.height = 64;
-    const shadowContext = shadowCanvas.getContext("2d");
-    if (shadowContext) {
-      const gradient = shadowContext.createRadialGradient(32, 32, 2, 32, 32, 32);
-      gradient.addColorStop(0, "rgba(20,20,30,.3)");
-      gradient.addColorStop(0.5, "rgba(20,20,30,.12)");
-      gradient.addColorStop(1, "rgba(20,20,30,0)");
-      shadowContext.fillStyle = gradient;
-      shadowContext.fillRect(0, 0, 64, 64);
+    const root = rootRef.current, stage = stageRef.current
+    if (!root || !stage) return
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    let gl: THREE.WebGLRenderer
+    try {
+      gl = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" })
+    } catch {
+      return // no WebGL: the footer still works, just without its residents
     }
-    const shadowTexture = new THREE.CanvasTexture(shadowCanvas);
-    const resize = () => {
-      world.w = Math.max(1, stage.clientWidth); world.h = Math.max(1, stage.clientHeight);
-      world.floor = Math.max(12, world.h * 0.055);
-      renderer.setSize(world.w, world.h, false); camera.right = world.w; camera.top = world.h; camera.updateProjectionMatrix();
-      rigs.forEach((r, i) => {
-        const u = Math.min(90, world.w / Math.max(7, critters.length * 1.4)) * (critters[i].size ?? 1);
-        r.outer.scale.setScalar(u);
-        const body = bodies[i];
-        if (body) {
-          body.radius = u * 0.62;
-          body.x = Math.max(body.radius, Math.min(world.w - body.radius, body.x));
-          if (reduced && body.live) { body.x = ((i + 1) / (bodies.length + 1)) * world.w; body.y = world.floor + body.radius; }
-          else if (body.live && body.y < world.floor + body.radius) body.y = world.floor + body.radius;
+    gl.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
+    gl.setClearColor(0x000000, 0)
+    gl.domElement.className = "fcf-canvas"
+    stage.appendChild(gl.domElement)
+    const scene = new THREE.Scene()
+    const cam = new THREE.OrthographicCamera(0, 1, 1, 0, -2000, 2000)
+    cam.position.z = 1000
+    const world: World = { w: 1, h: 1, floor: 10, gravity, bounce }
+    let unit = 100
+
+    const place = () => {
+      const row = root.querySelector(".fcf-bottom") as HTMLElement | null
+      const word = wordRef.current, haze = hazeRef.current
+      if (row) {
+        const top = row.offsetTop + row.offsetHeight + 6
+        stage.style.top = top + "px"
+        if (haze) {
+          haze.style.top = top + "px"
+          haze.style.height = Math.max(36, (word ? word.offsetTop : top + 150) - top - 4) + "px"
         }
-      });
-    };
-    critters.forEach((spec, i) => {
-      const geo = makeBodyGeometry(spec.shape); geo.computeBoundingBox();
-      const base = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: spec.colors[0], roughness: 0.78 }));
-      const furCount = Math.round(Math.min(10000, Math.max(1800, 8000 * density)) * (world.w < 640 ? 0.6 : 1));
-      const sampler = new MeshSurfaceSampler(base).build();
-      const roots = new Float32Array(furCount * 3), normals = new Float32Array(furCount * 3), hairs = new Float32Array(furCount * 4);
-      const p = new THREE.Vector3(), n = new THREE.Vector3(), front = geo.boundingBox?.max.z ?? 0.3, eyeGap = 0.13, eyeY = 0;
-      for (let k = 0; k < furCount; k++) {
-        const seed = k * 7.13 + i * 97;
-        sampler.sample(p, n); n.normalize();
-        let length = 0.17 * (0.86 + Math.random() * 0.28);
-        if (n.z > 0.35 && p.z > front - 0.22) {
-          const eyeDistance = Math.min(Math.hypot(p.x - eyeGap, p.y - eyeY), Math.hypot(p.x + eyeGap, p.y - eyeY));
-          if (eyeDistance < 0.2) length *= 0.035 + 0.965 * Math.pow(eyeDistance / 0.2, 2);
+      }
+      world.w = Math.max(1, stage.clientWidth)
+      world.h = Math.max(1, stage.clientHeight)
+      gl.setSize(world.w, world.h, false)
+      cam.right = world.w
+      cam.top = world.h
+      cam.updateProjectionMatrix()
+      unit = unitFor(world.w)
+      world.floor = floorFor(unit)
+    }
+    place()
+
+    const clock = { value: 0 }
+    const windU = { value: reduced ? 0 : wind }
+    const sun = { value: new THREE.Vector3(0.4, 1, 0.8) }
+    const blob = (() => {
+      const c = document.createElement("canvas")
+      c.width = c.height = 64
+      const x = c.getContext("2d")
+      if (x) {
+        const g = x.createRadialGradient(32, 32, 2, 32, 32, 32)
+        g.addColorStop(0, "rgba(20,20,30,0.34)")
+        g.addColorStop(0.5, "rgba(20,20,30,0.14)")
+        g.addColorStop(1, "rgba(20,20,30,0)")
+        x.fillStyle = g
+        x.fillRect(0, 0, 64, 64)
+      }
+      return new THREE.CanvasTexture(c)
+    })()
+    const card = strandCard()
+    const white = new THREE.MeshBasicMaterial({ color: 0xffffff })
+    const strands = Math.round(10000 * Math.max(0.2, density) * (world.w < 640 ? 0.6 : 1))
+
+    const bodies: Body[] = []
+    const rigs: Rig[] = critters.map((spec, i) => {
+      const k = Math.max(0.5, Math.min(1.8, spec.size ?? 1))
+      const geo = bodyGeometry(spec.shape)
+      geo.computeBoundingBox()
+      const front = geo.boundingBox ? geo.boundingBox.max.z : 0.3
+      const yaw = -0.22 + hash(i * 3.3) * 0.3
+      const reach = halfWidth(geo, 0.16, yaw) + 0.24 // on-screen half-width, longest (curled) fur included
+      const core = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: new THREE.Color(spec.colors[0]) }))
+      const [er, el, tilt, gap] = EYES[spec.eyes]
+      const eyeY = EYE_LINE[spec.shape]
+      const clear = er + el / 2 + 0.09
+
+      // fur roots sampled over the body; strands near the eyes are trimmed so the eyes sit in a dip
+      const sampler = new MeshSurfaceSampler(core).build()
+      const roots = new Float32Array(strands * 3), nrms = new Float32Array(strands * 3), hair = new Float32Array(strands * 4)
+      const p = new THREE.Vector3(), n = new THREE.Vector3()
+      for (let s = 0; s < strands; s++) {
+        const seed = s * 7.13 + i * 97
+        sampler.sample(p, n)
+        n.normalize()
+        let len = 0.15 * (0.86 + hash(seed + 3.1) * 0.28)
+        if (n.z > 0.4 && p.z > front - 0.2) {
+          const d = Math.min(Math.hypot(p.x - gap, p.y - eyeY), Math.hypot(p.x + gap, p.y - eyeY))
+          if (d < clear) len *= 0.08 + 0.92 * (d / clear) ** 2
         }
-        const bend = n.z > 0.55 ? (0.42 + Math.random() * 0.36) * Math.min(1, length / 0.12) : (Math.random() - 0.5) * 0.38;
-        roots.set(p.toArray(), k * 3); normals.set(n.toArray(), k * 3);
-        hairs.set([Math.random() * Math.PI * 2, length, bend, (Math.sin(seed) + 1) * 0.5], k * 4);
+        const bend = n.z > 0.55 ? (0.42 + hash(seed + 7.9) * 0.36) * Math.min(1, len / 0.12) : (hash(seed + 7.9) - 0.5) * 0.38
+        roots.set([p.x, p.y, p.z], s * 3)
+        nrms.set([n.x, n.y, n.z], s * 3)
+        hair.set([hash(seed + 5.3) * Math.PI * 2, len, bend, hash(seed + 9.2)], s * 4)
       }
-      const cards = new THREE.InstancedBufferGeometry(), positions: number[] = [], indices: number[] = [], segments = 5;
-      for (let j = 0; j <= segments; j++) {
-        const t = j / segments, half = 0.019 * Math.pow(1 - t, 0.85) + 0.0008;
-        positions.push(-half, t, 0, half, t, 0);
-      }
-      for (let j = 0; j < segments; j++) { const a = j * 2; indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-      cards.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3)); cards.setIndex(indices);
-      cards.setAttribute("aRoot", new THREE.InstancedBufferAttribute(roots, 3)); cards.setAttribute("aNormal", new THREE.InstancedBufferAttribute(normals, 3)); cards.setAttribute("aHair", new THREE.InstancedBufferAttribute(hairs, 4)); cards.instanceCount = furCount;
-      const fur = new THREE.Mesh(cards, new THREE.ShaderMaterial({ vertexShader: furVertex, fragmentShader: furFragment, side: THREE.DoubleSide, uniforms: { uTime: clock, uWind: { value: reduced ? 0 : wind }, uRoot: { value: new THREE.Color(spec.colors[0]).multiplyScalar(0.78) }, uMid: { value: new THREE.Color(spec.colors[0]) }, uTip: { value: new THREE.Color(spec.colors[1]) } } }));
-      fur.frustumCulled = false;
-      const face = new THREE.Group(); face.position.set(0, -0.02, (geo.boundingBox?.max.z ?? 0.2) + 0.2);
-      const eyeStyles: Record<CritterEyes, [number, number, number]> = { pills: [0.052, 0.085, 0], short: [0.045, 0.035, 0], dashes: [0.039, 0.085, 1.15], big: [0.067, 0.105, 0] };
-      const [eyeR, eyeH, eyeTilt] = eyeStyles[spec.eyes];
-      const eyes: THREE.Group[] = [], pupils: THREE.Mesh[] = [];
+      const fg = new THREE.InstancedBufferGeometry()
+      fg.setAttribute("position", new THREE.Float32BufferAttribute(card.pos, 3))
+      fg.setIndex(card.idx)
+      fg.setAttribute("aRoot", new THREE.InstancedBufferAttribute(roots, 3))
+      fg.setAttribute("aNrm", new THREE.InstancedBufferAttribute(nrms, 3))
+      fg.setAttribute("aHair", new THREE.InstancedBufferAttribute(hair, 4))
+      fg.instanceCount = strands
+      const u = { uJolt: { value: 0 }, uStroke: { value: 0 }, uHand: { value: new THREE.Vector3(9, 9, 9) } }
+      // ShaderMaterial skips the output transform, so hand it display-space colours
+      const disp = (c: THREE.Color) => c.clone().convertLinearToSRGB()
+      const fur = new THREE.Mesh(
+        fg,
+        new THREE.ShaderMaterial({
+          vertexShader: FUR_VERT,
+          fragmentShader: FUR_FRAG,
+          side: THREE.DoubleSide,
+          uniforms: { uTime: clock, uWind: windU, uSun: sun, uRoot: { value: disp(darker(spec.colors[0], 0.2)) }, uMid: { value: disp(new THREE.Color(spec.colors[0])) }, uTip: { value: disp(new THREE.Color(spec.colors[1])) }, ...u },
+        }),
+      )
+      fur.frustumCulled = false
+
+      const face = new THREE.Group()
+      face.position.set(0, eyeY, front + 0.13)
+      const pill = new THREE.CapsuleGeometry(er, el, 6, 16)
+      const eyes: THREE.Group[] = [], pupils: THREE.Mesh[] = []
       for (const side of [-1, 1]) {
-        const eye = new THREE.Group(); eye.position.set(side * 0.13, 0.02, 0.015); eye.rotation.z = eyeTilt;
-        const white = new THREE.Mesh(new THREE.CapsuleGeometry(eyeR, eyeH, 5, 12), new THREE.MeshBasicMaterial({ color: "#fff", toneMapped: false }));
-        eye.add(white);
-        const pupil = new THREE.Mesh(new THREE.SphereGeometry(eyeR * 0.44, 12, 10), new THREE.MeshBasicMaterial({ color: "#201b23", toneMapped: false }));
-        pupil.position.set(0, -eyeH * 0.08, eyeR * 0.82); eye.add(pupil); pupils.push(pupil);
-        const glint = new THREE.Mesh(new THREE.SphereGeometry(eyeR * 0.13, 8, 8), new THREE.MeshBasicMaterial({ color: "#fff", toneMapped: false }));
-        glint.position.set(-eyeR * 0.12, eyeH * 0.05, eyeR * 1.18); eye.add(glint);
-        face.add(eye); eyes.push(eye);
+        const lid = new THREE.Group()
+        lid.position.x = side * gap
+        const m = new THREE.Mesh(pill, white)
+        m.rotation.z = -tilt
+        m.scale.z = 0.45
+        lid.add(m)
+        face.add(lid)
+        eyes.push(lid)
+        pupils.push(m)
       }
-      const inner = new THREE.Group(); inner.add(base, fur, face);
-      const outer = new THREE.Group(); outer.add(inner); scene.add(outer);
-      const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowTexture, transparent: true, depthWrite: false }));
-      shadow.position.z = -5; shadow.visible = false; scene.add(shadow);
-      const unit = Math.min(90, world.w / Math.max(7, critters.length * 1.4)) * (spec.size ?? 1);
-      bodies.push({ x: ((i + 0.5) / critters.length) * world.w, y: world.h + 150 + i * 55, vx: (Math.random() - 0.5) * 80, vy: -80, angle: 0, spin: 0, radius: unit * 0.62, size: spec.size ?? 1, live: reduced, onFloor: false });
-      rigs.push({ outer, fur, shape: spec.shape, bodyGeometry: geo, eyes, pupils, shadow, blinkAt: 1.8 + Math.random() * 3.5, blink: -1 });
-    });
-    const ambient = new THREE.AmbientLight(0xffffff, 2); scene.add(ambient);
-    const light = new THREE.DirectionalLight(0xffffff, 2.2); light.position.set(-2, 4, 8); scene.add(light);
-    resize();
-    const ro = new ResizeObserver(resize); ro.observe(stage); ro.observe(root);
-    let raf = 0, last = performance.now(), elapsed = 0, nextHop = 4, held = -1, visible = false, started = false;
-    const pointer = { x: 0, y: 0, down: false, moved: false };
+      const inner = new THREE.Group()
+      inner.add(core, fur, face)
+      inner.rotation.set(0.16, yaw, 0)
+      const outer = new THREE.Group()
+      outer.add(inner)
+      outer.scale.setScalar(unit * k)
+      scene.add(outer)
+      const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false }))
+      shadow.position.z = -900
+      shadow.visible = false
+      scene.add(shadow)
+      bodies.push(makeBody(unit * 0.68 * k, unit * reach * k))
+      return { shape: spec.shape, reach, outer, inner, eyes, pupils, shadow, u, k, yaw, spin: 0, spinV: 0, sq: 0, sqV: 0, jx: 0, jy: 0, jvx: 0, jvy: 0, blinkAt: 1 + hash(i * 5.5) * 4, blink: -1, lastThud: 0 }
+    })
+
+    // ---- sound: tiny synthesised blips, only after a gesture ----
+    let audio: AudioContext | null = null
+    const wake = () => {
+      if (!live.current.sound) return
+      try {
+        if (!audio) audio = new AudioContext()
+        if (audio.state === "suspended") void audio.resume()
+      } catch {
+        audio = null
+      }
+    }
+    const blip = (from: number, to: number, dur: number, gain: number, type: OscillatorType = "sine") => {
+      if (!audio || audio.state !== "running" || !live.current.sound) return
+      const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain()
+      const peak = Math.max(0, Math.min(1, live.current.volume)) * gain
+      o.type = type
+      o.frequency.setValueAtTime(from, t)
+      o.frequency.exponentialRampToValueAtTime(Math.max(30, to), t + dur)
+      g.gain.setValueAtTime(0, t)
+      g.gain.linearRampToValueAtTime(peak, t + 0.008)
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+      o.connect(g).connect(audio.destination)
+      o.start(t)
+      o.stop(t + dur + 0.02)
+    }
+    const timers: number[] = []
+    const later = (ms: number, fn: () => void) => { timers.push(window.setTimeout(fn, ms)) }
+
+    // ---- dropping in ----
     const drop = () => {
-      bodies.forEach((b, i) => { b.live = true; b.x = ((i + 0.5) / bodies.length) * world.w; b.y = world.h + 80 + i * 60; b.vx = (Math.random() - 0.5) * 100; b.vy = -80 - Math.random() * 100; });
-      callbacks.current.onDrop?.();
-    };
-    dropRef.current = drop;
-    if (reduced) bodies.forEach((b, i) => { b.live = true; b.x = ((i + 1) / (bodies.length + 1)) * world.w; b.y = world.floor + b.radius; });
-    const pos = (e: PointerEvent) => { const r = stage.getBoundingClientRect(); pointer.x = e.clientX - r.left; pointer.y = r.bottom - e.clientY; };
-    const down = (e: PointerEvent) => { pos(e); if (reduced) return; let nearest = -1, dist = Infinity; bodies.forEach((b,i) => { const d = Math.hypot(b.x-pointer.x,b.y-pointer.y); if (b.live && d < b.radius*1.2 && d < dist) { nearest=i; dist=d; } }); if (nearest >= 0) { held=nearest; pointer.down=true; pointer.moved=false; stage.setPointerCapture?.(e.pointerId); } };
-    const move = (e: PointerEvent) => {
-      pos(e);
-      if (!pointer.down) return;
-      const b = bodies[held];
-      if (b) { pointer.moved = true; b.x = pointer.x; b.y = pointer.y; b.vx = b.vy = 0; }
-    };
-    const up = () => { if (held >= 0) { const b = bodies[held]; if (!pointer.moved) { b.vy = 780; callbacks.current.onCritterClick?.(rigs[held].shape); if (callbacks.current.sound) { try { const a = new AudioContext(); const o = a.createOscillator(), g = a.createGain(); o.frequency.value=520; g.gain.value=Math.min(.25,callbacks.current.volume)*.12; o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime+.09); o.onended=()=>void a.close(); } catch { /* audio is optional */ } } } held=-1; } pointer.down=false; };
-    stage.addEventListener("pointerdown", down); stage.addEventListener("pointermove", move); stage.addEventListener("pointerup", up); stage.addEventListener("pointercancel", up);
+      timers.forEach(clearTimeout)
+      timers.length = 0
+      if (reduced) {
+        restInRow(bodies, world)
+        live.current.onDrop?.()
+        return
+      }
+      const start = performance.now()
+      bodies.forEach((b, i) => {
+        const at = i * 260 + Math.random() * 120
+        if (!b.live) {
+          b.y = -9999
+          later(at, () => dropIn(i))
+          return
+        }
+        // already here: hop up and out through the haze first, never blink out; drop back in on the same cadence
+        later(i * 70, () => {
+          if (held === i) release()
+          b.onFloor = false
+          b.vy = 1.25 * Math.sqrt(2 * world.gravity * Math.max(0, world.h - b.y + b.r * 1.5 + 60))
+          b.vx += (Math.random() - 0.5) * 120
+          b.va += (Math.random() - 0.5) * 6
+          leaving[i] = start + 520 + at
+        })
+      })
+      live.current.onDrop?.()
+    }
+    const dropIn = (i: number) => {
+      leaving[i] = 0
+      dropStart(bodies[i], i, bodies.length, world, Math.random)
+      const r = rigs[i]
+      r.spin = (Math.random() - 0.5) * 2
+      r.spinV = (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 4)
+      r.sq = r.sqV = 0
+    }
+    const leaving = bodies.map(() => 0)
+    dropRef.current = drop
+    let dropped = false
+    const watch = () => {
+      if (dropped) return
+      const r = root.getBoundingClientRect()
+      if (bendFor(r.top, r.height, window.innerHeight) <= 0.015 || r.bottom <= window.innerHeight + 2) {
+        dropped = true
+        later(curve && !reduced ? 260 : 0, drop)
+      }
+    }
+    window.addEventListener("scroll", watch, { passive: true })
+    window.addEventListener("resize", watch)
+
+    // ---- pointer: gaze, brushing, grab, throw, click-to-hop ----
+    let hx = -1e4, hy = -1e4, hvx = 0, hvy = 0, lastMove = 0
+    let held = -1, grabAt = { x: 0, y: 0 }, moved = false
+    const local = (e: PointerEvent) => {
+      const r = stage.getBoundingClientRect()
+      return { x: e.clientX - r.left, y: r.bottom - e.clientY }
+    }
+    const track = (e: PointerEvent) => {
+      const p = local(e), now = performance.now(), dt = Math.max(8, now - lastMove) / 1000
+      hvx = (p.x - hx) / dt
+      hvy = (p.y - hy) / dt
+      hx = p.x
+      hy = p.y
+      lastMove = now
+      if (Math.abs(hvx) > 4000 || Math.abs(hvy) > 4000) hvx = hvy = 0
+      if (held < 0) root.classList.toggle("fcf-over", bodyAt(bodies, p.x, p.y) >= 0)
+    }
+    const leave = () => {
+      hx = hy = -1e4
+      root.classList.remove("fcf-over")
+    }
+    const dragMove = (e: PointerEvent) => {
+      track(e)
+      if (Math.hypot(hx - grabAt.x, hy - grabAt.y) > 6) moved = true
+    }
+    const release = () => {
+      window.removeEventListener("pointermove", dragMove)
+      window.removeEventListener("pointerup", release)
+      window.removeEventListener("pointercancel", release)
+      root.classList.remove("fcf-grab")
+      const i = held
+      held = -1
+      if (i < 0) return
+      const b = bodies[i]
+      b.held = false
+      if (!moved) {
+        // a click: hop
+        b.vy = 950 + Math.random() * 250
+        b.vx += (Math.random() - 0.5) * 300
+        b.va += (Math.random() - 0.5) * 9
+        b.onFloor = false
+        blip(220, 520, 0.12, 0.35)
+        later(90, () => blip(520, 240, 0.18, 0.25))
+        live.current.onCritterClick?.(rigs[i].shape)
+      } else {
+        const v = Math.hypot(b.vx, b.vy), cap = 2600
+        if (v > cap) { b.vx *= cap / v; b.vy *= cap / v }
+      }
+    }
+    const grab = (e: PointerEvent) => {
+      if (reduced || (e.target as Element).closest("a,button,input")) return
+      const p = local(e), i = bodyAt(bodies, p.x, p.y)
+      if (i < 0) return
+      e.preventDefault()
+      wake()
+      blip(520, 980, 0.07, 0.35)
+      held = i
+      bodies[i].held = true
+      grabAt = p
+      moved = false
+      hx = p.x
+      hy = p.y
+      root.classList.add("fcf-grab")
+      window.addEventListener("pointermove", dragMove)
+      window.addEventListener("pointerup", release)
+      window.addEventListener("pointercancel", release)
+    }
+    root.addEventListener("pointermove", track)
+    root.addEventListener("pointerleave", leave)
+    root.addEventListener("pointerdown", grab)
+
+    const ro = new ResizeObserver(() => {
+      place()
+      bodies.forEach((b, i) => {
+        b.r = unit * 0.68 * rigs[i].k
+        b.wall = unit * rigs[i].reach * rigs[i].k
+        b.x = Math.min(world.w - b.wall, Math.max(b.wall, b.x))
+        if (b.live && b.y - b.r < world.floor) b.y = world.floor + b.r
+      })
+      if (reduced && dropped) restInRow(bodies, world)
+    })
+    ro.observe(stage)
+    ro.observe(root)
+
+    // ---- frame loop, paused off screen ----
+    let onScreen = false, raf = 0, last = performance.now(), time = 0, nextHop = 3.2
+    const handLocal = new THREE.Vector3()
     const frame = (now: number) => {
-      const dt = Math.min(0.033, (now - last) / 1000);
-      last = now;
-      elapsed += dt;
-      clock.value = elapsed;
-
-      bodies.forEach((body, i) => {
-        if (!body.live) return;
-        if (!reduced && i !== held) {
-          body.vy -= gravity * dt;
-          body.x += body.vx * dt;
-          body.y += body.vy * dt;
-          body.angle += body.spin * dt;
-          body.onFloor = false;
-          if (body.y < world.floor + body.radius) {
-            body.y = world.floor + body.radius;
-            body.onFloor = true;
-            if (body.vy < -70) body.vy = -body.vy * Math.max(0, Math.min(0.9, bounce));
-            if (Math.abs(body.vy) < 60) body.vy = 0;
-            body.vx *= 1 - Math.min(0.9, dt * 3);
-            body.spin += (-body.vx / Math.max(1, body.radius) - body.spin) * Math.min(1, dt * 3);
+      raf = 0
+      if (!onScreen) return
+      const dt = Math.min(0.033, (now - last) / 1000)
+      last = now
+      time += dt
+      clock.value = time
+      if (!reduced) {
+        const hand = held >= 0 ? { x: hx, y: hy } : null
+        for (let s = 0; s < 3; s++) {
+          const hits = stepBodies(bodies, world, dt / 3, hand)
+          hits.forEach((h, i) => {
+            if (h <= 0) return
+            const r = rigs[i]
+            r.u.uJolt.value = h
+            r.sqV -= h * 9
+            r.jvy -= h * 2.4
+            const t = performance.now()
+            if (h >= 0.12 && t - r.lastThud > 140) {
+              r.lastThud = t
+              blip(150 - r.k * 30, 60, 0.16, 0.5 * h, "triangle")
+            }
+          })
+        }
+        // re-drop: a body that has left through the top (fur and all) waits off stage for its turn to fall back in
+        leaving.forEach((at, i) => {
+          const b = bodies[i]
+          if (at <= 0 || !b.live) return
+          if (b.y - b.r * 1.5 > world.h || now > at + 400) {
+            b.live = false
+            b.y = -9999
+            b.vx = b.vy = 0
+            leaving[i] = -1
+            later(Math.max(0, at - now), () => dropIn(i))
           }
-          if (body.x < body.radius) { body.x = body.radius; body.vx = Math.abs(body.vx) * bounce; }
-          if (body.x > world.w - body.radius) { body.x = world.w - body.radius; body.vx = -Math.abs(body.vx) * bounce; }
-          body.spin *= 1 - dt * 0.6;
-          if (body.onFloor) body.spin += -body.angle * 8 * dt;
-        }
-      });
-
-      // Soft disc collisions keep the little bodies from occupying the same space.
-      for (let i = 0; i < bodies.length; i++) {
-        for (let j = i + 1; j < bodies.length; j++) {
-          const a = bodies[i], b = bodies[j];
-          if (!a.live || !b.live) continue;
-          const dx = b.x - a.x, dy = b.y - a.y, distance = Math.hypot(dx, dy), min = (a.radius + b.radius) * 0.9;
-          if (distance <= 0 || distance >= min) continue;
-          const nx = dx / distance, ny = dy / distance, overlap = (min - distance) * 0.5;
-          a.x -= nx * overlap; a.y -= ny * overlap; b.x += nx * overlap; b.y += ny * overlap;
-          const closing = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
-          if (closing < 0) {
-            const impulse = (-(1 + bounce) * closing) * 0.5;
-            a.vx -= impulse * nx; a.vy -= impulse * ny; b.vx += impulse * nx; b.vy += impulse * ny;
+        })
+      }
+      const aware = hx > -1000
+      bodies.forEach((b, i) => {
+        const r = rigs[i]
+        r.shadow.visible = b.live
+        r.outer.visible = b.live
+        if (!b.live) return
+        if (!reduced) {
+          // brushing past ruffles the fur and nudges the body
+          if (held < 0 && aware && Math.hypot(b.x - hx, b.y - hy) < b.r * 1.05) {
+            b.vx += Math.max(-45, Math.min(45, hvx * 0.035))
+            b.vy += Math.max(-45, Math.min(45, hvy * 0.035))
+            b.va -= hvx * 0.0006
+            r.inner.worldToLocal(handLocal.set(hx, hy, unit * 0.5))
+            r.u.uHand.value.copy(handLocal)
+            r.u.uStroke.value = Math.min(1, r.u.uStroke.value + 0.2)
           }
+          r.u.uStroke.value *= Math.pow(0.05, dt)
+          r.u.uJolt.value *= Math.pow(0.03, dt)
+          // blink every 2–6 s, 150 ms
+          if (r.blink < 0 && time > r.blinkAt) r.blink = 0
+          let lid = 1
+          if (r.blink >= 0) {
+            r.blink += dt / 0.15
+            lid = 1 - Math.sin(Math.min(1, r.blink) * Math.PI) * 0.9
+            if (r.blink >= 1) { r.blink = -1; r.blinkAt = time + 2 + Math.random() * 4 }
+          }
+          r.eyes.forEach((g) => (g.scale.y = lid))
+          // eyes follow the pointer (in the body's own frame) and jiggle on landings
+          const dx = aware ? hx - b.x : 0, dy = aware ? hy - b.y : 0, dist = Math.hypot(dx, dy) || 1
+          const reach = aware ? Math.min(1, dist / 220) : 0
+          const ca = Math.cos(-b.a), sa = Math.sin(-b.a)
+          const gx = ((dx / dist) * ca - (dy / dist) * sa) * reach, gy = ((dx / dist) * sa + (dy / dist) * ca) * reach
+          r.jvx += (-r.jx * 140 - r.jvx * 7 - b.vx * 0.0009) * dt
+          r.jvy += (-r.jy * 140 - r.jvy * 7 - b.vy * 0.0009) * dt
+          r.jx += r.jvx * dt
+          r.jy += r.jvy * dt
+          const range = 0.035
+          r.pupils.forEach((m) => {
+            let tx = gx * range + r.jx * range * 3, ty = gy * range + r.jy * range * 3
+            const l = Math.hypot(tx, ty)
+            if (l > range) { tx *= range / l; ty *= range / l }
+            m.position.x += (tx - m.position.x) * Math.min(1, dt * 14)
+            m.position.y += (ty - m.position.y) * Math.min(1, dt * 14)
+          })
+          r.inner.rotation.x = 0.16 - gy * 0.12
+          r.inner.rotation.y = r.yaw + r.spin + gx * 0.18
+          if (b.onFloor || b.y - b.r < world.floor + 3) r.spinV += (-r.spin * 60 - r.spinV * 9) * dt
+          else r.spinV *= 1 - 0.3 * dt
+          r.spin += r.spinV * dt
+          // stretch while falling, squash on landing
+          const target = b.onFloor ? 0 : Math.min(0.14, Math.abs(b.vy) / 6000)
+          r.sqV += ((target - r.sq) * 220 - r.sqV * 11) * dt
+          r.sq += r.sqV * dt
+        }
+        const breath = reduced ? 1 : 1 + Math.sin(time * 2 + b.r) * 0.015
+        const sy = breath * (1 + r.sq), sx = (2 - breath) * (1 - r.sq * 0.55)
+        r.outer.position.set(b.x, b.y - (1 - sy) * b.r * 0.55, 0)
+        r.outer.rotation.z = b.a
+        r.outer.scale.set(unit * r.k * sx, unit * r.k * sy, unit * r.k)
+        const lift = Math.max(0, b.y - b.r - world.floor)
+        r.shadow.position.set(b.x, world.floor - 1, -900)
+        r.shadow.scale.set(b.r * 2.1 * (1 - Math.min(0.55, lift / 500)), b.r * 0.42, 1)
+        ;(r.shadow.material as THREE.MeshBasicMaterial).opacity = 0.9 - Math.min(0.75, lift / 420)
+      })
+      const breezeFade = Math.exp(-8 * dt)
+      hvx *= breezeFade
+      hvy *= breezeFade
+      if (idleHops && !reduced && time > nextHop) {
+        nextHop = time + 4.5 + Math.random() * 3.5
+        const resting = bodies.filter((b) => b.live && b.onFloor && !b.held)
+        const b = resting[Math.floor(Math.random() * resting.length)]
+        if (b) {
+          b.vy = 560 + Math.random() * 230
+          b.vx += (Math.random() - 0.5) * 90
+          b.va += (Math.random() - 0.5) * 3.5
         }
       }
-
-      bodies.forEach((body, i) => {
-        const rig = rigs[i];
-        rig.outer.visible = body.live;
-        rig.shadow.visible = body.live;
-        if (!body.live) return;
-        const unit = Math.min(90, world.w / Math.max(7, critters.length * 1.4)) * body.size;
-        const targetX = pointer.x - body.x, targetY = pointer.y - body.y;
-        const distance = Math.hypot(targetX, targetY) || 1;
-        const gazeX = pointer.x ? Math.max(-1, Math.min(1, targetX / distance)) * 0.025 : 0;
-        const gazeY = pointer.y ? Math.max(-1, Math.min(1, targetY / distance)) * 0.025 : 0;
-        rig.pupils.forEach((pupil, eyeIndex) => {
-          pupil.position.x += (gazeX - pupil.position.x) * Math.min(1, dt * 10);
-          pupil.position.y += (gazeY - eyeIndex * 0.002 - pupil.position.y) * Math.min(1, dt * 10);
-        });
-        if (rig.blink < 0 && elapsed > rig.blinkAt) rig.blink = 0;
-        if (rig.blink >= 0) {
-          rig.blink += dt / 0.16;
-          const lid = 1 - Math.sin(Math.min(1, rig.blink) * Math.PI) * 0.92;
-          rig.eyes.forEach((eye) => { eye.scale.y = lid; });
-          if (rig.blink >= 1) { rig.blink = -1; rig.blinkAt = elapsed + 2.5 + Math.random() * 3.5; }
-        }
-        const breath = reduced ? 1 : 1 + Math.sin(elapsed * 2 + i) * 0.015;
-        const squash = body.onFloor ? 1 : Math.min(0.12, Math.abs(body.vy) / 6000);
-        rig.outer.position.set(body.x, body.y - squash * body.radius * 0.25, 0);
-        rig.outer.rotation.z = body.angle;
-        rig.outer.scale.set(unit * (1 - squash * 0.45), unit * (1 + squash), unit);
-        rig.shadow.position.set(body.x, world.floor - 2, -5);
-        rig.shadow.scale.set(unit * 1.65, unit * 0.42, 1);
-        (rig.shadow.material as THREE.MeshBasicMaterial).opacity = 0.62 - Math.min(0.35, Math.max(0, body.y - body.radius - world.floor) / 500);
-      });
-
-      if (idleHops && !reduced && elapsed > nextHop) {
-        nextHop = elapsed + 4 + Math.random() * 4;
-        const resting = bodies.filter((body, i) => body.live && body.onFloor && i !== held);
-        const body = resting[Math.floor(Math.random() * resting.length)];
-        if (body) body.vy = 500 + Math.random() * 180;
+      gl.render(scene, cam)
+      raf = requestAnimationFrame(frame)
+    }
+    const io = new IntersectionObserver(([en]) => {
+      onScreen = en.isIntersecting
+      if (onScreen) watch()
+      if (onScreen && !raf) {
+        last = performance.now()
+        raf = requestAnimationFrame(frame)
       }
-      renderer.render(scene, camera);
-      if (visible) raf = requestAnimationFrame(frame);
-    };
-    const io = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-      if (!visible) { cancelAnimationFrame(raf); raf = 0; return; }
-      if (!started && !reduced) {
-        started = true;
-        bodies.forEach((b, i) => { b.live = true; b.x = ((i + 0.5) / bodies.length) * world.w; b.y = world.h + 90 + i * 48; b.vx = (Math.random() - 0.5) * 90; b.vy = -80 - Math.random() * 100; });
-      }
-      if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
-    }, { threshold: 0.05 });
-    io.observe(root); setReady(true);
-    return () => { cancelAnimationFrame(raf); io.disconnect(); ro.disconnect(); stage.removeEventListener("pointerdown",down); stage.removeEventListener("pointermove",move); stage.removeEventListener("pointerup",up); stage.removeEventListener("pointercancel",up); scene.traverse((o) => { const m=o as THREE.Mesh; m.geometry?.dispose(); if (Array.isArray(m.material)) m.material.forEach((x)=>x.dispose()); else m.material?.dispose(); }); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); shadowTexture.dispose(); setReady(false); };
-  }, [critters, gravity, bounce, wind, density, idleHops]);
+    }, { threshold: [0, 0.2, 0.4] })
+    io.observe(root)
+    setReady(true)
 
+    return () => {
+      timers.forEach(clearTimeout)
+      cancelAnimationFrame(raf)
+      io.disconnect()
+      ro.disconnect()
+      window.removeEventListener("scroll", watch)
+      window.removeEventListener("resize", watch)
+      root.removeEventListener("pointermove", track)
+      root.removeEventListener("pointerleave", leave)
+      root.removeEventListener("pointerdown", grab)
+      window.removeEventListener("pointermove", dragMove)
+      window.removeEventListener("pointerup", release)
+      window.removeEventListener("pointercancel", release)
+      root.classList.remove("fcf-over", "fcf-grab")
+      scene.traverse((o) => {
+        const m = o as THREE.Mesh
+        m.geometry?.dispose()
+        const mat = m.material as THREE.Material | THREE.Material[] | undefined
+        if (Array.isArray(mat)) mat.forEach((x) => x.dispose())
+        else mat?.dispose()
+      })
+      blob.dispose()
+      gl.dispose()
+      gl.forceContextLoss()
+      gl.domElement.remove()
+      if (audio) void audio.close()
+      setReady(false)
+    }
+  }, [critters, gravity, bounce, wind, density, idleHops, curve])
+
+  // ---- the wordmark fills the footer width ----
   React.useEffect(() => {
-    const root = rootRef.current, word = wordRef.current;
-    if (!root || !word || !curve || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const glyphs = Array.from(word.querySelectorAll<HTMLElement>(".fcf-ch"));
-    let raf = 0;
-    const update = () => {
-      raf = 0;
-      const rect = root.getBoundingClientRect();
-      const bend = 1 - Math.min(1, Math.max(0, (window.innerHeight - rect.top) / Math.max(1, rect.height)));
-      glyphs.forEach((glyph, i) => {
-        const c = glyphs.length > 1 ? (i / (glyphs.length - 1)) * 2 - 1 : 0;
-        glyph.style.transform = bend < 0.01 ? "" : `translate(${(bend * 0.14 * c).toFixed(3)}em, ${(bend * 0.2 * c * c).toFixed(3)}em) rotate(${(bend * 13 * c).toFixed(2)}deg)`;
-      });
-    };
-    const request = () => { if (!raf) raf = requestAnimationFrame(update); };
-    request(); window.addEventListener("scroll", request, { passive: true }); window.addEventListener("resize", request);
-    return () => { cancelAnimationFrame(raf); window.removeEventListener("scroll", request); window.removeEventListener("resize", request); glyphs.forEach((glyph) => { glyph.style.transform = ""; }); };
-  }, [wordmark, curve]);
+    const word = wordRef.current, root = rootRef.current
+    if (!word || !root) return
+    const fit = () => {
+      word.style.fontSize = "100px"
+      const natural = word.scrollWidth
+      if (natural > 0) word.style.fontSize = Math.max(40, (100 * root.clientWidth * 0.965) / natural) + "px"
+    }
+    fit()
+    const ro = new ResizeObserver(fit)
+    ro.observe(root)
+    let alive = true
+    document.fonts?.ready.then(() => { if (alive) fit() }).catch(() => {})
+    return () => { alive = false; ro.disconnect() }
+  }, [wordmark])
 
-  return <footer ref={rootRef} className={`fcf-root ${className}`}>
-    <style>{CSS}</style>
-    <div className="fcf-top"><div><p className="fcf-name">{name}</p><p className="fcf-tag">{tagline}</p></div>
-      <nav className="fcf-cols" aria-label="Footer">{columns.map((col)=><div key={col.title}><p className="fcf-ct">{col.title}</p><ul className="fcf-list">{col.links.map((link)=><li key={link.label}><a className="fcf-link" href={link.href}>{link.label}</a></li>)}</ul></div>)}</nav>
-    </div>
-    <div className="fcf-bottom"><span>{copyright}</span><span className="fcf-legal">{legal.map((l)=><a key={l.label} className="fcf-link" href={l.href}>{l.label}</a>)}{dropLabel&&<button className="fcf-again" type="button" onClick={()=>dropRef.current()}>{dropLabel}</button>}</span></div>
-    <div ref={wordRef} className="fcf-word" aria-label={wordmark} role="img">{Array.from(wordmark).map((ch,i)=><span className="fcf-ch" key={`${ch}-${i}`}>{ch}</span>)}</div>
-    <div ref={stageRef} className={`fcf-stage${ready?" fcf-ready":""}`} aria-label="Interactive fuzzy critters" />
-    <p className="fcf-sr">Drag the fuzzy creatures around, or click one to make it hop.</p>
-  </footer>;
+  // ---- the arc: eased toward the scroll position, straight once the footer is all in ----
+  React.useEffect(() => {
+    const word = wordRef.current, root = rootRef.current
+    if (!word || !root || !curve || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    const glyphs = Array.from(word.querySelectorAll(".fcf-ch")) as HTMLElement[]
+    let bend = 1, raf = 0
+    const aim = () => {
+      const r = root.getBoundingClientRect()
+      return bendFor(r.top, r.height, window.innerHeight)
+    }
+    const paint = (w: number) => {
+      glyphs.forEach((g, i) => {
+        const a = arcFor(i, glyphs.length, w)
+        g.style.transform = w < 1e-3 ? "" : "translate(" + a.x.toFixed(4) + "em," + a.y.toFixed(4) + "em) rotate(" + a.deg.toFixed(2) + "deg)"
+      })
+    }
+    const tick = () => {
+      raf = 0
+      const goal = aim()
+      bend += (goal - bend) * 0.14
+      if (Math.abs(goal - bend) < 1e-3) bend = goal
+      paint(bend)
+      if (bend !== goal) raf = requestAnimationFrame(tick)
+    }
+    const kick = () => { if (!raf) raf = requestAnimationFrame(tick) }
+    bend = aim()
+    paint(bend)
+    window.addEventListener("scroll", kick, { passive: true })
+    window.addEventListener("resize", kick)
+    return () => {
+      cancelAnimationFrame(raf)
+      window.removeEventListener("scroll", kick)
+      window.removeEventListener("resize", kick)
+      glyphs.forEach((g) => (g.style.transform = ""))
+    }
+  }, [wordmark, curve])
+
+  return (
+    <footer ref={rootRef} className={"fcf-root" + (className ? " " + className : "")}>
+      <style>{CSS}</style>
+      <div className="fcf-top">
+        <div>
+          <p className="fcf-name">{name}</p>
+          <p className="fcf-tag">{tagline}</p>
+        </div>
+        <nav className="fcf-cols" aria-label="Footer">
+          {columns.map((col) => (
+            <div key={col.title}>
+              <p className="fcf-ct">{col.title}</p>
+              <ul className="fcf-list">
+                {col.links.map((l) => (
+                  <li key={l.label}>
+                    <a className="fcf-link" href={l.href}>{l.label}</a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </nav>
+      </div>
+      <div className="fcf-bottom">
+        <span>{copyright}</span>
+        <span className="fcf-legal">
+          {legal.map((l) => (
+            <a key={l.label} className="fcf-link" href={l.href}>{l.label}</a>
+          ))}
+          {dropLabel ? (
+            <button type="button" className="fcf-again" onClick={() => dropRef.current()}>{dropLabel}</button>
+          ) : null}
+        </span>
+      </div>
+      <div ref={wordRef} className="fcf-word" aria-label={wordmark} role="img">
+        {Array.from(wordmark).map((ch, i) => (
+          <span key={i} className="fcf-ch" aria-hidden="true">{ch}</span>
+        ))}
+      </div>
+      <div ref={stageRef} className={"fcf-stage" + (ready ? " fcf-ready" : "")} aria-hidden="true" />
+      <div ref={hazeRef} className="fcf-haze" aria-hidden="true"><i /><i /><i /></div>
+      <p className="fcf-sr">Six fuzzy creatures sit along the bottom of the footer. Drag them around, or click one to make it hop.</p>
+    </footer>
+  )
 }
