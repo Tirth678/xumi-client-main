@@ -21,6 +21,7 @@ const Navbar = () => {
   const { isAuthenticated, logout } = useAuth();
   const { theme, setTheme } = useTheme();
   const isDark = theme === "dark";
+  const logoSrc = isDark ? "/logo.webp" : isMobile || scrolled ? "/logo-black.webp" : "/logo.webp";
 
   const toggleTheme = () => setTheme(isDark ? "light" : "dark");
 
@@ -32,7 +33,7 @@ const Navbar = () => {
     const onScroll = () => {
       if (frame) return;
       frame = window.requestAnimationFrame(() => {
-        setScrolled(window.scrollY > 60);
+        setScrolled(window.scrollY > 0);
         frame = 0;
       });
     };
@@ -135,12 +136,12 @@ const Navbar = () => {
               aria-label="Go to RoboCraft home"
             >
               <img
-                src={isMobile || scrolled ? "/logo-black.webp" : "/logo.webp"}
+                src={logoSrc}
                 alt="RoboCraft logo"
                 loading="eager"
                 fetchPriority="high"
                 decoding="async"
-                className="h-10 w-auto xl:h-full max-h-[6rem] object-contain transition-opacity duration-300"
+                className="h-16 w-[200px] max-w-none object-cover object-center transition-opacity duration-300 xl:w-[230px]"
               />
             </button>
             <span

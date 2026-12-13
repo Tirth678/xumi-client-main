@@ -13,7 +13,7 @@ export interface EmailOrder {
   payment_url: string | null;
 }
 
-const DELIVERY_CHARGE = 89;
+const DELIVERY_CHARGE = 79;
 
 const escape = (value: string) => value.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const date = (value: string) => new Date(value).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });

@@ -1,22 +1,46 @@
+import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { motionEase } from "@/lib/motion";
 import { XUMI, XUMI_PRICE_LABEL } from "@/data/productCatalog";
+import heroDesk from "@/assets/xumi/xumi-hero-desk.jpg";
+import heroPlants from "@/assets/xumi/xumi-hero-plants.jpg";
+
+const heroImages = [
+  { src: heroDesk, alt: "XUMI on a desk beside a laptop" },
+  { src: heroPlants, alt: "XUMI smiling between green plants" },
+];
 
 const HeroSection = () => {
   const reduceMotion = useReducedMotion();
+  const [activeImage, setActiveImage] = useState(0);
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setActiveImage((current) => (current + 1) % heroImages.length);
+    }, 2000);
+
+    return () => window.clearInterval(interval);
+  }, []);
 
   return (
     <section id="home" className="relative min-h-screen overflow-hidden">
-      <img
-        src="/xumi-hero.webp"
-        alt="XUMI desk companion robot glowing under his logo on a wooden desk"
-        decoding="async"
-        fetchPriority="high"
-        loading="eager"
-        className="absolute inset-0 w-full h-full object-cover"
-      />
+      {heroImages.map((image, index) => (
+        <motion.img
+          key={image.src}
+          src={image.src}
+          alt={image.alt}
+          aria-hidden={index !== activeImage}
+          decoding="async"
+          fetchPriority={index === 0 ? "high" : "auto"}
+          loading="eager"
+          initial={false}
+          animate={{ opacity: index === activeImage ? 1 : 0 }}
+          transition={{ duration: reduceMotion ? 0 : 0.65, ease: "easeInOut" }}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      ))}
       <div className="absolute inset-0 bg-hero-overlay" />
 
       {/* Animated background elements */}
@@ -104,28 +128,6 @@ const HeroSection = () => {
           </a>
         </motion.div>
 
-        {/* Scroll indicator */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1.2 }}
-          className="absolute bottom-8 left-1/2 -translate-x-1/2"
-        >
-          <motion.div
-            animate={{ y: reduceMotion ? 0 : [0, 10, 0] }}
-            transition={{ duration: 1.6, repeat: reduceMotion ? 0 : Infinity }}
-            className="w-6 h-10 rounded-full border-2 border-white/40 flex justify-center pt-2"
-          >
-            <motion.div
-              className="w-1 h-2 bg-white/60 rounded-full"
-              animate={{
-                y: reduceMotion ? 0 : [0, 6, 0],
-                opacity: reduceMotion ? 0.8 : [0.6, 1, 0.6],
-              }}
-              transition={{ duration: 1.6, repeat: reduceMotion ? 0 : Infinity }}
-            />
-          </motion.div>
-        </motion.div>
       </div>
     </section>
   );

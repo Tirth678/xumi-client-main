@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import Navbar from "@/components/Navbar";
 import HeroSection from "@/components/HeroSection";
 import FeaturesSection from "@/components/FeaturesSection";
@@ -7,8 +7,6 @@ import PreorderStepsSection from "@/components/PreorderStepsSection";
 import FooterSection from "@/components/FooterSection";
 
 const Index = () => {
-  const [isMobile, setIsMobile] = useState(false);
-
   useEffect(() => {
     document.title = "XUMI - Your personal tiny desk partner | RoboCraft";
     const metaDescription = document.querySelector('meta[name="description"]');
@@ -20,19 +18,10 @@ const Index = () => {
     }
   }, []);
 
-  useEffect(() => {
-    const checkMobile = () => {
-      setIsMobile(window.matchMedia("(max-width: 767px)").matches);
-    };
-    checkMobile();
-    window.addEventListener("resize", checkMobile);
-    return () => window.removeEventListener("resize", checkMobile);
-  }, []);
-
   return (
     <div className="min-h-screen scroll-smooth">
       <Navbar />
-      {!isMobile && <HeroSection />}
+      <HeroSection />
       <ProductSection />
       <FeaturesSection />
       <PreorderStepsSection />

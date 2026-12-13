@@ -35,7 +35,7 @@ const getAuthBaseUrl = () => {
 };
 
 const PRODUCT = { id: "xumi", name: "XUMI", unitPrice: 1999, currency: "INR" } as const;
-const DELIVERY_CHARGE = 89;
+const DELIVERY_CHARGE = 79;
 
 const requestPaymentSchema = z.object({ paymentUrl: z.string().url().optional() });
 

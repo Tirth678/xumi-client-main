@@ -87,7 +87,7 @@ const ProductSection = () => {
             </div>
             <p className="mt-2 flex items-center gap-2 font-body text-sm text-muted-foreground">
               <Truck size={16} className="text-accent" />
-              {XUMI.shipping} · no payment today
+              Delivery ₹{XUMI.deliveryCharge.toLocaleString("en-IN")} across India · no payment today
             </p>
           </div>
 

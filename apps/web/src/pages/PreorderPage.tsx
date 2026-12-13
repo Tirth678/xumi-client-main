@@ -77,7 +77,7 @@ const PreorderPage = () => {
     if (metaDescription) {
       metaDescription.setAttribute(
         "content",
-        "Reserve your XUMI desk partner. No payment today, free shipping, and you can check your confirmation any time."
+        "Reserve your XUMI desk partner. No payment today, and you can check your confirmation any time."
       );
     }
   }, []);
@@ -263,10 +263,6 @@ const PreorderPage = () => {
         <div className="flex justify-between text-muted-foreground text-xs">
           <span>Launch discount</span>
           <span className="text-emerald-500 font-medium">-₹{totalSavings.toLocaleString("en-IN")}</span>
-        </div>
-        <div className="flex justify-between text-muted-foreground text-xs">
-          <span>Delivery charges</span>
-          <span>₹{XUMI.deliveryCharge.toLocaleString("en-IN")}</span>
         </div>
         <div className="flex justify-between font-display text-base font-bold pt-2 border-t border-border/60">
           <span>Order total</span>
